@@ -28,8 +28,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    CompatibilitySummary = "Renders a native icon button in static SSR; toggle state needs an interactive render mode.",
+    CompatibilityDetails = "Static SSR renders a native button, including submit and reset types, and the ripple effect runs from the component's script. Toggle mode (IsToggleButton) changes its own selected state through a Blazor click handler and requires an interactive render mode.")]
 public partial class NTIconButton : NTButtonBase, INTBadgeable {
 
     /// <summary>

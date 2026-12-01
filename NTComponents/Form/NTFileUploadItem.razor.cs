@@ -6,7 +6,7 @@ namespace NTComponents;
 ///     Renders one file row inside <see cref="NTFileUpload" />.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders file upload item progress markup through NTFileUpload.",
-    CompatibilityDetails = "The item can render current file status markup, but file selection, IBrowserFile data, progress updates, and upload callbacks depend on the parent upload component's interactive workflow.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders one file row with status and progress markup.",
+    CompatibilityDetails = "The item renders its name, status, percent, and progress bar purely from its parameters, so it needs no script or interactivity. NTFileUpload only produces items in an interactive render mode.")]
 public partial class NTFileUploadItem;

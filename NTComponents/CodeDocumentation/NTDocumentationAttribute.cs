@@ -25,6 +25,12 @@ public sealed class NTDocumentationAttribute : Attribute {
 /// <summary>
 ///     Describes how a component behaves when rendered without an interactive Blazor circuit or WebAssembly runtime.
 /// </summary>
+/// <remarks>
+///     Classify by the component's own behavior: its markup plus the script or JavaScript module it ships. Ignore callbacks that only notify
+///     the consumer, such as <c>OnClickCallback</c> or <c>BindAfter</c>, because static SSR consumers can wire their own script instead. Count
+///     behavior the component itself implements through Blazor events or .NET callbacks. For form inputs, working includes posting the value
+///     with the form.
+/// </remarks>
 public enum NTComponentRenderCompatibility {
 
     /// <summary>
@@ -33,17 +39,17 @@ public enum NTComponentRenderCompatibility {
     Unknown,
 
     /// <summary>
-    ///     The component requires Blazor interactivity for its primary behavior.
+    ///     The component's primary behavior works only in an interactive render mode.
     /// </summary>
     InteractiveRequired,
 
     /// <summary>
-    ///     The component renders useful static HTML and can be used in static SSR.
+    ///     The component works fully in static SSR using only its markup and its own script or JavaScript module.
     /// </summary>
     SsrCompatible,
 
     /// <summary>
-    ///     The component renders useful static HTML and adds richer behavior after browser enhancement.
+    ///     The component works in static SSR, but some of its own features or elements work only in an interactive render mode.
     /// </summary>
     ProgressivelyEnhanced
 }

@@ -18,9 +18,9 @@ namespace NTComponents;
 /// only supplies parameters, markup metadata, and optional interactive callbacks.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
-    CompatibilitySummary = "Requires browser and Blazor interactivity for rich text editing.",
-    CompatibilityDetails = "The editor depends on JavaScript interop, contenteditable behavior, and JSInvokable callbacks for its primary editing contract. Static SSR can only emit the initial shell.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Edits rich text in static SSR through its page script and posts the value with the form.",
+    CompatibilityDetails = "In static SSR the component's page script makes the contenteditable surface, toolbar, and tools work and keeps a hidden input in sync so the value posts with the form. Interactive renders also send the value to .NET through JSInvokable callbacks for binding.")]
 public partial class NTRichTextEditor : INTPageScriptComponent<NTRichTextEditor> {
     private static readonly HashSet<string> RichTextEditorExplicitControlAttributeNames = new(StringComparer.OrdinalIgnoreCase) {
         "aria-describedby",

@@ -12,9 +12,9 @@ namespace NTComponents;
 ///     additional nested groups.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
-    CompatibilitySummary = "Requires navigation-rail browser enhancement for group expansion.",
-    CompatibilityDetails = "The group content is rendered, but the trigger does not have a complete native fallback target. Expanded inline groups, collapsed-rail popovers, and nested group behavior depend on NTNavigationRail script.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a group trigger and panel that the parent rail's page script expands.",
+    CompatibilityDetails = "Group content is rendered in static SSR. Expanding inline groups, collapsed-rail popovers, and nested groups depend on the parent NTNavigationRail page script, which needs no interactive render mode.")]
 public partial class NTNavigationRailGroup : NTComponentBase {
 
     /// <summary>

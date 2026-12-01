@@ -16,9 +16,9 @@ namespace NTComponents;
 ///     not start.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
     CompatibilitySummary = "Defers its content until the placeholder is visible, in static SSR and interactive pages alike.",
-    CompatibilityDetails = "Static SSR emits the placeholder with the content inside an inert template, and the page script moves it into the page once the placeholder is visible. Prerendering for an interactive page emits only the placeholder, and the content renders once Blazor is interactive and the placeholder is visible.")]
+    CompatibilityDetails = "Static SSR emits the placeholder with the content inside an inert template, and the component's page script moves it into the page once the placeholder is visible. When an interactive page prerenders it, only the placeholder is emitted and the content renders once Blazor is interactive and the placeholder is visible.")]
 public partial class NTLazyLoader {
     private const string LazyLoaderJsModulePath = "./_content/NTComponents/LazyLoader/NTLazyLoader.razor.js";
 

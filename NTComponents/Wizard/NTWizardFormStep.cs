@@ -97,7 +97,7 @@ public interface INTWizardFormStep {
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
     CompatibilitySummary = "Participates in parent component rendering and inherits the parent interaction model.",
-    CompatibilityDetails = "The step participates in NTWizard navigation and form submit callbacks, which require an interactive render mode for validation and step transitions.")]
+    CompatibilityDetails = "The step participates in NTWizard navigation and submit validation, which require an interactive render mode for step transitions.")]
 public class NTWizardFormStep : NTWizardStepBase, INTWizardFormStep {
 
     /// <inheritdoc />

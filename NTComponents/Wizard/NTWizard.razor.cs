@@ -13,7 +13,7 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
     CompatibilitySummary = "Requires Blazor interactivity for step navigation and submission workflow.",
-    CompatibilityDetails = "The initial step can render statically, but next, previous, skip, validation, and submit callbacks depend on component state and an interactive render mode.")]
+    CompatibilityDetails = "The initial step can render statically, but next, previous, skip, step-indicator navigation, validation, and submit depend on component state and an interactive render mode.")]
 public partial class NTWizard : NTComponentBase, IDisposable {
 
     /// <summary>

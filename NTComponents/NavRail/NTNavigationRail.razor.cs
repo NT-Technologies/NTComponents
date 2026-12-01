@@ -18,9 +18,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a semantic nav landmark and progressively enhances rail expansion.",
-    CompatibilityDetails = "Destination links remain usable in static SSR. The browser module enhances the collapse and modal rail affordances when JavaScript is available.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a semantic nav landmark and drives rail expansion with its page script.",
+    CompatibilityDetails = "Destination links work as plain anchors in static SSR. The collapse, modal rail, and group expansion behavior comes from the rail's page script, which needs no interactive render mode.")]
 public partial class NTNavigationRail {
 
     /// <summary>

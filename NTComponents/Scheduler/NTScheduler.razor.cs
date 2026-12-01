@@ -16,8 +16,8 @@ namespace NTComponents;
 /// <typeparam name="TEventType">The event type.</typeparam>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders scheduler markup in static SSR and enhances navigation, callbacks, event dragging, resizing, and time-range selection interactively.",
-    CompatibilityDetails = "Static SSR emits the selected calendar view and its events. Date and view navigation, event and slot callbacks, drag-and-drop, resizing, and time-range selection require an interactive render mode or browser enhancement.")]
+    CompatibilitySummary = "Renders scheduler markup in static SSR and enhances date navigation, view switching, event dragging, resizing, and time-range selection interactively.",
+    CompatibilityDetails = "Static SSR emits the selected calendar view and its events. The toolbar's date and view navigation, drag-and-drop, resizing, and time-range selection require an interactive render mode.")]
 public partial class NTScheduler<TEventType> where TEventType : NTEvent {
     /// <summary>
     ///     Gets the isolated JavaScript module path for <see cref="NTScheduler{TEventType}" />.

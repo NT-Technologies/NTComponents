@@ -19,9 +19,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a complete floating window and progressively enhances it without requiring Blazor interactivity.",
-    CompatibilityDetails = "Static SSR emits the title, controls, arbitrary child content, initial state, and page script. The browser module supplies drag, minimize, fullscreen, and close behavior; Blazor callbacks are also invoked when an interactive render mode is present.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a floating window whose controls are driven by its page script.",
+    CompatibilityDetails = "Static SSR emits the title, controls, child content, and initial state. The page script supplies drag, minimize, fullscreen, and close behavior without an interactive render mode.")]
 public partial class NTWindow : NTComponentBase {
 
     /// <summary>

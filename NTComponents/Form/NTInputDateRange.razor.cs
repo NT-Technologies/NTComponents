@@ -20,9 +20,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a read-only text field and two hidden date inputs that post in static SSR, and adds the calendar popover with script.",
-    CompatibilityDetails = "Static SSR renders the named hidden inputs and the popover markup. The browser module opens the calendar, writes both hidden values, updates the display text, and dispatches input and change events; bound state updates and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a read-only text field and two hidden date inputs that post in static SSR, and adds the calendar popover with its script.",
+    CompatibilityDetails = "Static SSR renders the named hidden inputs and the popover markup. The component's page script opens the calendar, writes both hidden values, updates the display text, and dispatches input and change events without an interactive render mode.")]
 public partial class NTInputDateRange : IDisposable {
 
     private const string JsModulePath = "./_content/NTComponents/Form/NTInputDateRange.razor.js";

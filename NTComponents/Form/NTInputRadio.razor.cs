@@ -13,8 +13,8 @@ namespace NTComponents;
 /// <typeparam name="TValue">The option value type.</typeparam>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders native form markup that works with static SSR and form posts.",
-    CompatibilityDetails = "The native control can participate in static SSR and normal form posts. Blazor binding callbacks and live validation updates require interactivity or a subsequent render.")]
+    CompatibilitySummary = "Renders a native radio input that posts with the form in static SSR.",
+    CompatibilityDetails = "The native radio shares its group's name and posts the selected value with the form in static SSR. No script is required.")]
 public partial class NTInputRadio<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TValue> : ComponentBase, IDisposable {
     private static readonly HashSet<string> InputExplicitAttributeNames = new(StringComparer.OrdinalIgnoreCase) {
         "id",

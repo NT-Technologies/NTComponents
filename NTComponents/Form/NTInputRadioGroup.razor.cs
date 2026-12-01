@@ -19,8 +19,8 @@ namespace NTComponents;
 [CascadingTypeParameter(nameof(TValue))]
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders native form markup that works with static SSR and form posts.",
-    CompatibilityDetails = "The native control can participate in static SSR and normal form posts. Blazor binding callbacks and live validation updates require interactivity or a subsequent render.")]
+    CompatibilitySummary = "Renders a native radio group that posts with the form in static SSR.",
+    CompatibilityDetails = "The fieldset and its native radios post the selected value with the form, and arrow-key navigation comes from the library script. No interactive render mode is required.")]
 public partial class NTInputRadioGroup<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TValue> {
     private static readonly HashSet<string> GroupExplicitAttributeNames = new(StringComparer.OrdinalIgnoreCase) {
         "id",

@@ -24,9 +24,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders native split-button and popover menu markup with browser enhancement.",
-    CompatibilityDetails = "Static SSR emits the leading button, trailing popover trigger, and menu panel. The JavaScript module synchronizes expanded state, focus, and outside-click behavior with Blazor when interactive.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native split button and popover menu driven by the component's script.",
+    CompatibilityDetails = "Static SSR emits the leading button, the trailing popover trigger, and the menu panel, which opens and closes natively. The component's script syncs expanded state, focus, and outside-click behavior.")]
 public partial class NTSplitButton {
 
     /// <summary>

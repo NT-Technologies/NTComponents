@@ -51,8 +51,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a native text input and enhances local suggestions with JavaScript.",
-    CompatibilityDetails = "Static SSR emits the named input, validation attributes, and suggestion metadata. The browser module adds the suggestion popover, filtering, keyboard navigation, and touched-state synchronization.")]
+    CompatibilitySummary = "Renders a native text input that posts in static SSR and adds suggestions when interactive.",
+    CompatibilityDetails = "Static SSR emits the named input, validation attributes, and suggestion metadata, so typed values post with the form. The suggestion popover, filtering, and keyboard navigation come from the component's module, which is loaded only through interactive JS interop and calls back into .NET for selection and touched state.")]
 public partial class NTAutocomplete : IAsyncDisposable {
     private const string AutocompleteControlBaseClass = "nt-input-control nt-autocomplete-control";
     private const string JsModulePath = "./_content/NTComponents/Form/NTAutocomplete.razor.js";
@@ -407,8 +407,8 @@ public partial class NTAutocomplete : IAsyncDisposable {
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders inert option metadata for the autocomplete enhancement module.",
-    CompatibilityDetails = "Static SSR emits JSON metadata that the parent autocomplete browser module reads to build the enhanced suggestion menu. The option has no standalone interactive surface.")]
+    CompatibilitySummary = "Renders inert option metadata for the autocomplete suggestion module.",
+    CompatibilityDetails = "Static SSR emits JSON metadata for the parent autocomplete, but the parent's module that reads it only loads in an interactive render mode. The option has no standalone surface.")]
 public sealed class NTAutocompleteOption : ComponentBase, IDisposable {
     private bool _hasParameterSnapshot;
     private bool _lastDisabled;
@@ -555,8 +555,8 @@ public sealed class NTAutocompleteOption : ComponentBase, IDisposable {
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Groups autocomplete option metadata for the enhanced suggestion menu.",
-    CompatibilityDetails = "Static SSR cascades group metadata to child options. The parent autocomplete browser module uses that metadata to render select-like grouped suggestions.")]
+    CompatibilitySummary = "Groups autocomplete option metadata for the suggestion menu.",
+    CompatibilityDetails = "Static SSR cascades group metadata to child options. The parent autocomplete's module, which turns it into grouped suggestions, only loads in an interactive render mode.")]
 public sealed class NTAutocompleteOptionGroup : ComponentBase {
     /// <summary>
     ///     Gets or sets the grouped <see cref="NTAutocompleteOption" /> entries.

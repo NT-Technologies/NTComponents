@@ -25,8 +25,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders native form markup that works with static SSR and form posts.",
-    CompatibilityDetails = "The native control can participate in static SSR and normal form posts. Blazor binding callbacks and live validation updates require interactivity or a subsequent render.")]
+    CompatibilitySummary = "Renders a native switch checkbox that posts with the form in static SSR.",
+    CompatibilityDetails = "The named native checkbox and its fallback inputs post with the form in static SSR. No script is required.")]
 public partial class NTInputSwitch {
     private const string RootClassBase = "nt-switch";
     private static readonly string[] SwitchExplicitInputAttributeNames = [.. CommonExplicitInputAttributeNames, "role"];

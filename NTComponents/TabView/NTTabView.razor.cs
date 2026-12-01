@@ -20,9 +20,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders tab markup and enhances selection with TypeScript.",
-    CompatibilityDetails = "Static SSR emits the tablist and initially selected panel. The browser module adds tab switching, query-string updates, keyboard behavior, and active-indicator placement.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders tab markup and handles selection with its page script.",
+    CompatibilityDetails = "Static SSR emits the tablist and initially selected panel. The page script adds tab switching, query-string updates, keyboard behavior, and active-indicator placement without an interactive render mode; only SelectTabAsync needs an interactive render mode.")]
 [StreamRendering(false)]
 public partial class NTTabView {
     /// <summary>

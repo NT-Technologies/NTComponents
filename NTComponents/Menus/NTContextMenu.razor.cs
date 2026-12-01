@@ -12,9 +12,9 @@ namespace NTComponents;
 ///     <see cref="NTMenuLabelItem" />, <see cref="NTMenuDividerItem" />, and <see cref="NTMenuSubMenuItem" /> content.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
-    CompatibilitySummary = "Requires browser event handling for context-menu invocation.",
-    CompatibilityDetails = "The target and menu markup can render statically, but pointer, keyboard, and long-press invocation depend on the isolated JavaScript module.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Opens a context menu from the component's script.",
+    CompatibilityDetails = "Static SSR emits the target and menu markup. Pointer, keyboard, and long-press invocation run from the component's script, which needs no Blazor interop.")]
 public partial class NTContextMenu {
 
     /// <summary>

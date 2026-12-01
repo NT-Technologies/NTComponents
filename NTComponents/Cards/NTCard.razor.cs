@@ -32,9 +32,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
     CompatibilitySummary = "Renders card content, native anchors, and static surfaces in SSR.",
-    CompatibilityDetails = "Non-actionable cards and href-backed cards work in static SSR. EventCallback-based card actions require an interactive render mode.")]
+    CompatibilityDetails = "Non-actionable and href-backed cards work fully in static SSR. In static SSR an OnClickCallback card renders a button that does nothing unless the consumer wires script, so use href for actions.")]
 public partial class NTCard : NTComponentBase {
 
     /// <summary>

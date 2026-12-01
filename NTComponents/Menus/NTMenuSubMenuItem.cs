@@ -10,9 +10,9 @@ namespace NTComponents;
 ///     Represents a menu item that opens a nested submenu.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Participates in parent component rendering and inherits the parent interaction model.",
-    CompatibilityDetails = "Static SSR can emit the submenu surface and trigger. Hover, keyboard, focus, and closing behavior are enhanced by the parent menu script.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a submenu trigger and surface inside NTMenu.",
+    CompatibilityDetails = "Static SSR emits the submenu surface and trigger. Hover, keyboard, focus, and closing behavior come from the parent menu's script.")]
 public class NTMenuSubMenuItem : Microsoft.AspNetCore.Components.IComponent, INTMenuItem, INTBadgeable, IDisposable {
     private readonly string _componentId = $"nt-menu-submenu-{Guid.NewGuid():N}";
     private NTMenu? _registeredParent;

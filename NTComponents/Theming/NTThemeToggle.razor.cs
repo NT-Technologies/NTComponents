@@ -7,9 +7,9 @@ namespace NTComponents;
 ///     Preferred NTComponents theme toggle component.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
-    CompatibilitySummary = "Requires browser JavaScript for theme selection and persistence.",
-    CompatibilityDetails = "The toggle depends on its page script, theme stylesheet switching, storage, and system-theme media queries. Static SSR can only render the initial selector shell.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a theme selector driven by its page script.",
+    CompatibilityDetails = "The selector is rendered in static SSR and its page script handles theme selection, stylesheet switching, storage, and system-theme media queries without an interactive render mode. It needs no Blazor interop.")]
 public partial class NTThemeToggle {
 
     /// <summary>

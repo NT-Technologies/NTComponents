@@ -8,9 +8,9 @@ namespace NTComponents;
 ///     A slide rendered by <see cref="NTCarousel" /> with separate media and stable content layers.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a labeled, focusable slide before browser enhancement.",
-    CompatibilityDetails = "The item remains readable in static SSR. Keyline sizing, media parallax, roving focus, and pointer settlement are supplied by the parent browser controller.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a labeled, focusable slide that the parent carousel script enhances.",
+    CompatibilityDetails = "The item remains readable in static SSR. Keyline sizing, media parallax, roving focus, and pointer settlement are supplied by the parent carousel's page script, which runs without interactivity.")]
 public partial class NTCarouselItem {
 
     /// <summary>

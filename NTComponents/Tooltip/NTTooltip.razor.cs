@@ -8,9 +8,9 @@ namespace NTComponents;
 ///     Material 3 tooltip component that displays passive contextual information when users hover over or focus on an element.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders tooltip content statically and enhances visibility and positioning with JavaScript.",
-    CompatibilityDetails = "Static SSR emits the tooltip content. Hover and focus triggering, placement, dismissal, and show-hide timing depend on the isolated browser module.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders tooltip content statically and positions and shows it with its page script.",
+    CompatibilityDetails = "Static SSR emits the tooltip content. Hover and focus triggering, placement, dismissal, and show-hide timing come from the component's page script, which runs without interactivity.")]
 public partial class NTTooltip : NTPageScriptComponent<NTTooltip> {
 
     private IReadOnlyDictionary<string, object>? _additionalAttributesWithoutInternalId;

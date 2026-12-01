@@ -24,9 +24,9 @@ namespace NTComponents;
 ///     through <c>AdditionalAttributes</c> when the browser behavior should be explicit.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a native textarea and enhances autosizing with JavaScript.",
-    CompatibilityDetails = "Static SSR emits the textarea, labels, supporting text, and named value. Autosize behavior, live binding, and validation updates require browser or Blazor enhancement.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native textarea that posts in static SSR and adds autosizing with its script.",
+    CompatibilityDetails = "Static SSR emits the named textarea, labels, supporting text, and character counter. Autosize comes from the component's page script, which runs without an interactive render mode.")]
 public partial class NTTextArea : INTPageScriptComponent<NTTextArea> {
     private const string TextAreaJsModulePath = "./_content/NTComponents/Form/NTTextArea.razor.js";
     private readonly NTDisposalState _disposalState = new();

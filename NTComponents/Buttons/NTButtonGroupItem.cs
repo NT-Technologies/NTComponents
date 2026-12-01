@@ -12,8 +12,8 @@ namespace NTComponents;
 /// </summary>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
-    CompatibilitySummary = "Participates in parent component rendering and inherits the parent interaction model.",
-    CompatibilityDetails = "The item contributes metadata to NTButtonGroup, but selection behavior depends on the interactive parent group.")]
+    CompatibilitySummary = "Supplies item metadata to NTButtonGroup, which requires interactivity.",
+    CompatibilityDetails = "The item contributes metadata to NTButtonGroup, whose selection behavior depends on an interactive render mode.")]
 public sealed partial class NTButtonGroupItem<TObjectType> : Microsoft.AspNetCore.Components.IComponent, IDisposable {
     private NTButtonGroup<TObjectType>? _registeredParent;
 

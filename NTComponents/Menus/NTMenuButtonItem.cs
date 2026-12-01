@@ -11,9 +11,9 @@ namespace NTComponents;
 ///     Represents a button action item that registers itself with an <see cref="NTMenu" />.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Participates in parent component rendering and inherits the parent interaction model.",
-    CompatibilityDetails = "The parent menu can emit a button in static SSR. Blazor click callbacks and menu closing behavior require the parent menu enhancement or an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a button inside NTMenu.",
+    CompatibilityDetails = "The parent menu emits the button in static SSR. Menu closing and focus behavior come from the parent menu's script.")]
 public class NTMenuButtonItem : Microsoft.AspNetCore.Components.IComponent, INTMenuItem, INTBadgeable, IDisposable {
     private NTMenu? _registeredParent;
 

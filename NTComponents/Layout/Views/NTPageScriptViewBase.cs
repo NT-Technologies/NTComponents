@@ -13,9 +13,9 @@ namespace NTComponents;
 /// </summary>
 /// <typeparam name="TDerived">The concrete view component type. Must match the derived component type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static markup and enhances behavior with browser JavaScript.",
-    CompatibilityDetails = "Static SSR emits the component shell and accessible markup. The browser module adds richer behavior after the page reaches the browser.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders static markup and loads the derived view's page script.",
+    CompatibilityDetails = "Static SSR emits the view shell and the page script marker. Derived views get their browser behavior from that script without an interactive render mode; the optional JS module and .NET reference are only used when interactive.")]
 public abstract class NTPageScriptViewBase<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)] TDerived> : NTCanonicalViewBase, INTPageScriptComponent<TDerived> where TDerived : ComponentBase {
     private readonly NTDisposalState _disposalState = new();
 

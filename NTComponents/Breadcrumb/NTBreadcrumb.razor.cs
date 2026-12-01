@@ -12,7 +12,7 @@ namespace NTComponents;
 /// <remarks>Builds the trail from the URL relative to the application base. Parent URL paths must be valid destinations in the application.</remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Native breadcrumb links work in static SSR without JavaScript or Blazor interactivity.",
+    CompatibilitySummary = "Native breadcrumb links work in static SSR.",
     CompatibilityDetails = "Builds items from the request URL in static SSR and follows location changes when interactive.")]
 public partial class NTBreadcrumb : IAsyncDisposable {
 

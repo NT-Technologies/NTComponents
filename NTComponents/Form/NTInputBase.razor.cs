@@ -17,9 +17,9 @@ namespace NTComponents;
 /// </remarks>
 /// <typeparam name="TValue">The input value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders native text-field input structure for static SSR.",
-    CompatibilityDetails = "Derived inputs emit named native controls, labels, and supporting text. Live binding, validation, and browser-specific enhancements require interactivity or form post handling.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native text-field input that posts with the form in static SSR.",
+    CompatibilityDetails = "Derived inputs emit named native controls, labels, supporting text, and a character counter updated by the library script. Specialized derived inputs add their own script or interactive behavior.")]
 public abstract partial class NTInputBase<TValue> : NTFieldBase<TValue> {
     private static readonly HashSet<string> InputExplicitControlAttributeNames = new(StringComparer.OrdinalIgnoreCase) {
         "id",

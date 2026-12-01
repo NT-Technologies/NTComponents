@@ -35,9 +35,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a toast host and registers the browser toast bridge.",
-    CompatibilityDetails = "Static SSR emits the host container and page script. Displaying queued toasts requires the browser module or the interactive toast service after the page reaches the browser.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a toast host and registers the browser toast script.",
+    CompatibilityDetails = "Static SSR emits the host container and page script, and toasts can be queued with window.NTToast from browser script. Showing toasts from .NET through INTToastService requires an interactive render mode.")]
 public partial class NTToast {
     /// <summary>
     ///     Controls where the toast stack is placed in the viewport.
