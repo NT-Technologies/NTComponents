@@ -68,7 +68,7 @@ public class StaticClientValidation_IntegrationTests : IAsyncLifetime {
         await Expect(page.GetByTestId("choices-status")).ToHaveTextAsync("Not submitted.");
     }
 
-    // The combobox and rich text editor start with values here because they cannot be edited under static SSR.
+    // The combobox starts with a value because it cannot be edited under static SSR; the editor is prefilled alongside it.
     [Fact]
     public async Task FixedChoices_ClearMessagesAndPostEveryRole() {
         var page = await OpenAsync("?prefill=true");

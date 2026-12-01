@@ -52,7 +52,7 @@
     [SupplyParameterFromForm(FormName = "static-client-validation-dates")]
     private DatesModel Dates { get; set; } = new();
 
-    // NTCombobox and NTRichTextEditor cannot be edited under static SSR, so tests set their values through the query instead.
+    // NTCombobox cannot be edited under static SSR, so tests prefill it through the query, with the editor so one submit checks both posted values.
     [SupplyParameterFromQuery]
     public bool Prefill { get; set; }
 
