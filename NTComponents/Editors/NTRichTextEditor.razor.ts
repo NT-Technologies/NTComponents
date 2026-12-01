@@ -3226,7 +3226,8 @@ function getTableRows(tableElement: HTMLTableElement): HTMLTableRowElement[] {
 
 // Browsers leave <p><br></p> behind when everything is deleted; that is still an empty editor.
 function isSurfaceEmpty(surface: HTMLElement): boolean {
-    return !surface.textContent?.trim() && !surface.querySelector('img, iframe, table');
+    // A list item renders its marker without text, so the placeholder would overlap it.
+    return !surface.textContent?.trim() && !surface.querySelector('img, iframe, table, li');
 }
 
 function surfaceToValue(surface: HTMLElement): string {
