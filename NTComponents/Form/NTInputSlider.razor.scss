@@ -321,6 +321,14 @@ $nt-slider-motion-easing: motion.$nt-motion-easing-standard;
         @include typescale.nt-body-small;
     }
 
+    // The .NET 11 client validator toggles the error element's hidden attribute; supporting text gives way while it shows,
+    // and a row holding only the hidden error element takes no space.
+    .nt-slider-supporting[hidden],
+    .nt-slider-supporting-row:not(:has(> :not([hidden]))),
+    .nt-slider-supporting-row:has(> .nt-slider-error-text:not([hidden])) > .nt-slider-supporting:not(.nt-slider-error-text) {
+        display: none;
+    }
+
     .nt-slider-error-text {
         color: var(--nt-slider-error-color);
     }
@@ -492,7 +500,9 @@ $nt-slider-motion-easing: motion.$nt-motion-easing-standard;
         }
     }
 
-    &.nt-invalid.nt-modified {
+    // The .NET 11 client validator marks the named control invalid or valid without a server render.
+    &.nt-invalid.nt-modified:not(:has(input[type=range].valid)),
+    &:has(input[type=range].invalid) {
         --nt-slider-active-track-color: var(--nt-slider-error-color);
         --nt-slider-focus-color: var(--nt-slider-error-color);
         --nt-slider-handle-color: var(--nt-slider-error-color);

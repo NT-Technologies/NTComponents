@@ -12,6 +12,13 @@
 ### Features
 
 * **editor:** `NTComponentsDefaultOptions.RichTextEditorMaxValueBytes` sets the largest streamed NTRichTextEditor value the server accepts (default 50 MB)
+* **form:** on .NET 11, NT inputs in static SSR forms show the framework's client-side validation messages, mark the field `aria-invalid`, and link the message through `aria-describedby` ([#162](https://github.com/NT-Technologies/NTComponents/issues/162)). NTInputDateRange is not client-validated because .NET 11 builds a form's rules before its nested start and end values register, so its form posts and the server shows the messages, as on .NET 10
+
+
+### Notes
+
+* **form:** on .NET 11, NTInputCurrency, a phone-masked NTInputText, NTTypeahead, NTCombobox, and NTRichTextEditor post their value through an `<nt-form-value>` element instead of a hidden input. The element is defined by NTComponents' script, which Blazor loads, so these fields post nothing when JavaScript is off or when the form is submitted before `blazor.web.js` starts. A prefilled optional field submitted that way is bound as null
+* **form:** on .NET 11, component tests that query `input[type=hidden]` for those fields' posted value should query `nt-form-value` instead, and every named NT input renders an empty `.nt-input-error-text` element with the `hidden` attribute for the client messages, so tests that expect no error element should check for `.nt-input-error-text:not([hidden])`
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
 

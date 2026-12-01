@@ -149,6 +149,25 @@ public abstract class NTFormControlBaseCore<TValue> : NTValidationInputBase<TVal
     /// </summary>
     protected string ErrorTextId => GetDerivedId(ref _errorTextId, "-error");
 
+#if NET11_0_OR_GREATER
+    /// <summary>
+    ///     Gets a value indicating whether to render the empty error element the .NET 11 static SSR client validator fills in
+    ///     through its <c>data-valmsg-for</c> attribute when it blocks a submit. It also renders interactively, where it stays
+    ///     hidden until a validation message arrives, because reading <c>RendererInfo</c> throws in consumers' bUnit tests.
+    /// </summary>
+    private protected bool RendersClientErrorSlot => !DisableValidationMessage && !string.IsNullOrWhiteSpace(ElementName);
+
+    /// <summary>
+    ///     Gets a value indicating whether a value posted apart from the visible control renders as an <c>nt-form-value</c>
+    ///     element, which the .NET 11 static SSR client validator checks like a native field, instead of a hidden input it skips.
+    /// </summary>
+    private protected static bool UsesFormValueElement => true;
+#else
+    private protected bool RendersClientErrorSlot => false;
+
+    private protected static bool UsesFormValueElement => false;
+#endif
+
     /// <summary>
     ///     Gets the id for the native control.
     /// </summary>

@@ -688,8 +688,7 @@ function toCurrencyDecimalValue(value, options) {
 }
 
 function syncCurrencyFormValue(input, options) {
-    const container = input?.closest?.('.nt-input-control-container');
-    const formValueInput = container?.querySelector?.('input[type="hidden"][name]');
+    const formValueInput = getFormValueElement(input);
     if (!formValueInput) {
         return;
     }
@@ -812,8 +811,7 @@ export function normalizePhoneValue(value, mask = '(###) ###-####') {
 }
 
 function syncPhoneFormValue(input) {
-    const container = input?.closest?.('.nt-input-control-container');
-    const formValueInput = container?.querySelector?.('input[type="hidden"][name]');
+    const formValueInput = getFormValueElement(input);
     if (!formValueInput) {
         return;
     }
@@ -967,6 +965,139 @@ function onStaticFileUploadChange(event) {
     display.dataset.ntEmptyText ??= display.textContent ?? '';
     const names = Array.from(input.files ?? [], (file) => file.name);
     display.textContent = names.length ? names.join(', ') : display.dataset.ntEmptyText;
+}
+
+// Posts a field's raw value, or several values under one name ("data-values", a JSON array), while its visible control
+// (the element named by the "for" attribute) shows something else. It is a form-associated element rather than hidden
+// inputs so the .NET 11 static SSR client validator treats it as the field: it validates the raw value, focuses the
+// visible control, and the error state (classes and ARIA) it sets is copied to that control.
+class NTFormValue extends HTMLElement {
+    static formAssociated = true;
+    static observedAttributes = ['value', 'data-values', 'class', 'aria-invalid', 'aria-describedby'];
+
+    #internals = this.attachInternals();
+    #values = [''];
+    #listeners = null;
+
+    get control() {
+        return document.getElementById(this.getAttribute('for') ?? '');
+    }
+
+    get name() {
+        return this.getAttribute('name') ?? '';
+    }
+
+    get disabled() {
+        return this.hasAttribute('disabled') || this.control?.disabled === true;
+    }
+
+    // The validator checks this string, so an empty multi-value field reads as empty to its required rule.
+    get value() {
+        return this.#values.join(',');
+    }
+
+    // Scripts set the value as the user edits, so tell the validator, which re-checks on input after a failed submit.
+    set value(value) {
+        this.#setValues([value ?? '']);
+        this.dispatchEvent(new Event('input'));
+    }
+
+    set values(values) {
+        this.#setValues([...values]);
+        this.dispatchEvent(new Event('input'));
+    }
+
+    #setValues(values) {
+        this.#values = values;
+        if (values.length === 1) {
+            this.#internals.setFormValue(values[0]);
+            return;
+        }
+
+        const data = new FormData();
+        for (const value of values) {
+            data.append(this.name, value);
+        }
+
+        this.#internals.setFormValue(data);
+    }
+
+    #setValuesFromAttributes() {
+        const values = this.getAttribute('data-values');
+        this.#setValues(values === null ? [this.getAttribute('value') ?? ''] : JSON.parse(values));
+    }
+
+    get validationMessage() {
+        return this.#internals.validationMessage;
+    }
+
+    setCustomValidity(message) {
+        this.#internals.setValidity(message ? { customError: true } : {}, message);
+    }
+
+    focus(options) {
+        this.control?.focus(options);
+    }
+
+    connectedCallback() {
+        // The validator checks a field when it changes, so forward the visible control's change to this element.
+        this.#listeners = new AbortController();
+        this.control?.addEventListener('change', () => this.dispatchEvent(new Event('change')), { signal: this.#listeners.signal });
+    }
+
+    disconnectedCallback() {
+        this.#listeners?.abort();
+        this.#listeners = null;
+    }
+
+    formResetCallback() {
+        this.#setValuesFromAttributes();
+    }
+
+    attributeChangedCallback(name, oldValue, newValue) {
+        if (name === 'value' || name === 'data-values') {
+            this.#setValuesFromAttributes();
+            return;
+        }
+
+        const control = this.control;
+        if (!control) {
+            return;
+        }
+
+        if (name === 'aria-invalid') {
+            control.setAttribute('aria-invalid', newValue ?? 'false');
+            return;
+        }
+
+        if (name === 'class') {
+            for (const validatorClass of ['invalid', 'valid', 'modified']) {
+                control.classList.toggle(validatorClass, this.classList.contains(validatorClass));
+            }
+
+            return;
+        }
+
+        const removed = new Set((oldValue ?? '').split(/\s+/).filter(Boolean));
+        const added = (newValue ?? '').split(/\s+/).filter((id) => id && !removed.delete(id));
+        const ids = (control.getAttribute('aria-describedby') ?? '').split(/\s+/).filter((id) => id && !removed.has(id) && !added.includes(id));
+        ids.push(...added);
+        if (ids.length) {
+            control.setAttribute('aria-describedby', ids.join(' '));
+        }
+        else {
+            control.removeAttribute('aria-describedby');
+        }
+    }
+}
+
+// Define it as the module loads, before Blazor starts and its client validator registers the fields it will check.
+if (!customElements.get('nt-form-value')) {
+    customElements.define('nt-form-value', NTFormValue);
+}
+
+function getFormValueElement(input) {
+    return input?.closest?.('.nt-input-control-container')?.querySelector?.('nt-form-value, input[type="hidden"][name]');
 }
 
 document.addEventListener('change', onStaticFileUploadChange);

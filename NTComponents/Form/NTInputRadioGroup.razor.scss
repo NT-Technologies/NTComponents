@@ -160,6 +160,14 @@ $nt-radio-disabled-outline-opacity: 0.12;
         color: var(--nt-radio-supporting-text-color);
     }
 
+    // The .NET 11 client validator toggles the error element's hidden attribute; supporting text gives way while it shows,
+    // and a row holding only the hidden error element takes no space.
+    .nt-radio-supporting[hidden],
+    .nt-radio-supporting-row:not(:has(> :not([hidden]))),
+    .nt-radio-supporting-row:has(> .nt-radio-error-text:not([hidden])) > .nt-radio-supporting:not(.nt-radio-error-text) {
+        display: none;
+    }
+
     .nt-radio-error-text {
         color: var(--nt-radio-error-color);
     }
@@ -234,7 +242,9 @@ $nt-radio-disabled-outline-opacity: 0.12;
         box-shadow: 0 0 0 ($nt-radio-outline-width-focused - $nt-radio-outline-width) var(--nt-radio-focus-color);
     }
 
-    &.nt-invalid.nt-modified {
+    // The .NET 11 client validator marks the named control invalid or valid without a server render.
+    &.nt-invalid.nt-modified:not(:has(input.valid)),
+    &:has(input.invalid) {
         --nt-radio-active-indicator-color: var(--nt-radio-error-color);
         --nt-radio-focus-color: var(--nt-radio-error-color);
         --nt-radio-hover-active-indicator-color: var(--nt-radio-error-color);

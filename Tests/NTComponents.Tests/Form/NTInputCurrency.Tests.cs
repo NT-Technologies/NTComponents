@@ -111,7 +111,7 @@ public class NTInputCurrency_Tests : BunitContext {
 
         model.Amount.Should().Be(1.23m);
         cut.Find("input").GetAttribute("value").Should().Be("$1.23");
-        cut.Find("input[type='hidden']").GetAttribute("value").Should().Be("1.23");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("1.23");
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class NTInputCurrency_Tests : BunitContext {
         var model = new TestModel { Amount = 1234.56m };
         var cut = RenderInputCurrency(model);
         var visibleInput = cut.Find("input.nt-input-control");
-        var formValueInput = cut.Find("input[type='hidden']");
+        var formValueInput = cut.Find("nt-form-value[name], input[type=hidden][name]");
 
         visibleInput.HasAttribute("name").Should().BeFalse();
         visibleInput.GetAttribute("value").Should().Be("$1,234.56");

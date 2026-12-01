@@ -5,6 +5,7 @@ using NTComponents.Ext;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 using NTComponents.CodeDocumentation;
 namespace NTComponents;
@@ -298,6 +299,12 @@ public partial class NTCombobox<TValue> : IAsyncDisposable {
     }
 
     private bool ShouldRenderFormPostValues(IReadOnlyList<TValue> selectedValues) => !FieldDisabled && !string.IsNullOrWhiteSpace(ElementName) && selectedValues.Count > 0;
+
+    // Renders even with nothing selected, so the .NET 11 client validator has a field to check a required rule against.
+    private bool ShouldRenderFormValueElement => UsesFormValueElement && !FieldDisabled && !string.IsNullOrWhiteSpace(ElementName);
+
+    // A JSON array for nt-form-value's data-values; built by hand because reflection-based serialization is not trim-safe.
+    private string FormatFormPostValues(IReadOnlyList<TValue> selectedValues) => $"[{string.Join(",", selectedValues.Select(value => $"\"{JsonEncodedText.Encode(FormatOptionValue(value))}\""))}]";
 }
 
 /// <summary>

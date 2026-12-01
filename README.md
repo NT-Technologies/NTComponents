@@ -179,6 +179,7 @@ Use these rules when choosing render modes:
 - Native HTML behavior and pass-through attributes can work in static SSR.
 - Blazor callbacks such as `EventCallback` require an interactive render mode.
 - Browser-enhanced components need their package scripts and static assets available.
+- On .NET 11, static SSR forms validate in the browser and NT inputs show those messages. NTInputCurrency, a phone-masked NTInputText, NTTypeahead, NTCombobox, and NTRichTextEditor post their value through an `<nt-form-value>` element that NTComponents' script defines, so they need Blazor's JavaScript to post anything.
 - App-level feedback hosts such as `NTToast` and `NTSnackbar` should be rendered once near the layout or route shell.
 
 Static markup can use guarded browser bridge calls after the host script is available:

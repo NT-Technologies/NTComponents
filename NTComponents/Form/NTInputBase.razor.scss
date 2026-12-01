@@ -396,6 +396,22 @@ $nt-textarea-field: '> .nt-input-container-overflow > .nt-input-container > .nt-
         white-space: nowrap;
     }
 
+    // The .NET 11 client validator skips fields without a layout box, so keep one without taking space.
+    nt-form-value {
+        position: absolute;
+        inline-size: 0;
+        block-size: 0;
+        overflow: hidden;
+    }
+
+    // The .NET 11 client validator toggles the error element's hidden attribute; supporting text gives way while it shows,
+    // and a row holding only the hidden error element takes no space.
+    .nt-input-supporting[hidden],
+    .nt-input-supporting-row:not(:has(> :not([hidden]))),
+    .nt-input-supporting-row:has(> .nt-input-error-text:not([hidden])) > .nt-input-supporting:not(.nt-input-error-text) {
+        display: none;
+    }
+
     &.nt-input-comfortable {
         .nt-input-container-overflow {
             min-height: $nt-input-height-comfortable;
@@ -711,7 +727,9 @@ $nt-textarea-field: '> .nt-input-container-overflow > .nt-input-container > .nt-
         }
     }
 
-    &.nt-invalid.nt-modified,
+    // The .NET 11 client validator marks the named control (or nt-form-value) invalid or valid without a server render.
+    &.nt-invalid.nt-modified:not(:has([name].valid)),
+    &:has([name].invalid),
     &.nt-dtp-parse-invalid {
         .nt-input-label,
         .nt-input-supporting,

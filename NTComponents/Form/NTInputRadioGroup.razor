@@ -46,16 +46,17 @@
         </div>
     </fieldset>
 
-    @if (hasErrorText || hasSupportingText) {
+    @if (hasErrorText || hasSupportingText || RendersClientErrorSlot) {
         <div class="nt-radio-supporting-row">
-            @if (hasErrorText) {
-                <span class="nt-radio-supporting nt-radio-error-text" id="@ErrorTextId" role="alert">
-                    @errorText
-                </span>
-            }
-            else if (hasSupportingText) {
+            @if (hasSupportingText) {
                 <span class="nt-radio-supporting" id="@SupportingTextId">
                     @supportingText
+                </span>
+            }
+            @* The .NET 11 client validator adds role="alert" to the empty slot itself when it registers the field. *@
+            @if (hasErrorText || RendersClientErrorSlot) {
+                <span class="nt-radio-supporting nt-radio-error-text" id="@ErrorTextId" role="@(hasErrorText ? "alert" : null)" data-valmsg-for="@(RendersClientErrorSlot ? RadioName : null)" hidden="@(!hasErrorText)">
+                    @errorText
                 </span>
             }
         </div>

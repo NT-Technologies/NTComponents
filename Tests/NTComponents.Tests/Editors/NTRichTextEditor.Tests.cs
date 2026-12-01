@@ -124,7 +124,7 @@ public class NTRichTextEditor_Tests : BunitContext {
         cut.Find("[data-role='iframe-title']").GetAttribute("type").Should().Be("text");
         cut.Find("[data-role='iframe-width']").GetAttribute("type").Should().Be("text");
         cut.Find("[data-role='iframe-height']").GetAttribute("type").Should().Be("text");
-        cut.Find(".nt-rich-text-editor-hidden-input").GetAttribute("type").Should().Be("hidden");
+        cut.Find(".nt-rich-text-editor-hidden-input").Matches("nt-form-value, input[type=hidden]").Should().BeTrue();
         cut.Find("[data-role='html-source']").HasAttribute("hidden").Should().BeTrue();
         cut.Find(".nt-rich-text-editor-hidden-input").GetAttribute("name").Should().Contain(nameof(RichTextEditorModel.Value));
         cut.FindAll("[data-tool-command] input").Should().OnlyContain(input => !input.HasAttribute("name"));

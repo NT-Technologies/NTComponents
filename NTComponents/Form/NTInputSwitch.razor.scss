@@ -294,6 +294,14 @@ $nt-switch-exit-easing: motion.$nt-motion-easing-emphasized-accelerate;
         @include typescale.nt-body-small;
     }
 
+    // The .NET 11 client validator toggles the error element's hidden attribute; supporting text gives way while it shows,
+    // and a row holding only the hidden error element takes no space.
+    .nt-switch-supporting[hidden],
+    .nt-switch-supporting-row:not(:has(> :not([hidden]))),
+    .nt-switch-supporting-row:has(> .nt-switch-error-text:not([hidden])) > .nt-switch-supporting:not(.nt-switch-error-text) {
+        display: none;
+    }
+
     .nt-switch-error-text {
         color: var(--nt-switch-error-color);
     }
@@ -334,7 +342,9 @@ $nt-switch-exit-easing: motion.$nt-motion-easing-emphasized-accelerate;
         }
     }
 
-    &.nt-invalid.nt-modified {
+    // The .NET 11 client validator marks the named control invalid or valid without a server render.
+    &.nt-invalid.nt-modified:not(:has(input.valid)),
+    &:has(input.invalid) {
         --nt-switch-selected-track-color: var(--nt-switch-error-color);
         --nt-switch-selected-state-layer-color: var(--nt-switch-error-color);
         --nt-switch-focus-indicator-color: var(--nt-switch-error-color);

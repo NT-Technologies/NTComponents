@@ -78,7 +78,10 @@
                            @onblur="OnBlurAsync"
                            @ref="Element" />
 
-                    @if (SubmitValue && ElementName is not null) {
+                    @if (SubmitValue && ElementName is not null && UsesFormValueElement) {
+                        <nt-form-value for="@InputId" name="@ElementName" value="@FormPostValue" aria-hidden="true"></nt-form-value>
+                    }
+                    else if (SubmitValue && ElementName is not null) {
                         <input type="hidden" name="@ElementName" value="@FormPostValue" />
                     }
 
@@ -170,16 +173,17 @@
         </div>
     </div>
 
-    @if (hasErrorText || hasSupportingText) {
+    @if (hasErrorText || hasSupportingText || RendersClientErrorSlot) {
         <div class="nt-input-supporting-row">
-            @if (hasErrorText) {
-                <span class="nt-input-supporting nt-input-error-text" id="@ErrorTextId" role="alert">
-                    @errorText
-                </span>
-            }
-            else if (hasSupportingText) {
+            @if (hasSupportingText) {
                 <span class="nt-input-supporting" id="@SupportingTextId">
                     @supportingText
+                </span>
+            }
+            @* The .NET 11 client validator adds role="alert" to the empty slot itself when it registers the field. *@
+            @if (hasErrorText || RendersClientErrorSlot) {
+                <span class="nt-input-supporting nt-input-error-text" id="@ErrorTextId" role="@(hasErrorText ? "alert" : null)" data-valmsg-for="@(RendersClientErrorSlot ? ElementName : null)" hidden="@(!hasErrorText)">
+                    @errorText
                 </span>
             }
         </div>

@@ -212,7 +212,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         (await DispatchTransferAsync(RestrictedEditorTestId, "drop", "image/png", "diagram.png")).Should().BeTrue();
         (await DispatchTransferAsync(RestrictedEditorTestId, "paste", "text/plain", "after")).Should().BeTrue();
         await WaitForHiddenValueAsync(RestrictedEditorTestId, "<p>Startafter</p>");
-        (await Section(RestrictedEditorTestId).Locator(".nt-rich-text-editor-hidden-input").InputValueAsync()).Should().NotContain("<img");
+        (await Section(RestrictedEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().NotContain("<img");
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await ClickToolbarButtonAsync(new(command));
 
         await WaitForHiddenValueAsync(ServerEditorTestId, expectedValue);
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").InputValueAsync()).Should().Be(expectedValue);
+        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be(expectedValue);
     }
 
     [Fact]
@@ -333,7 +333,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await ClickToolbarButtonAsync(new("codeBlock"));
 
         await WaitForHiddenValueAsync(ServerEditorTestId, "<p>code</p><p>line2</p>");
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").InputValueAsync()).Should().Be("<p>code</p><p>line2</p>");
+        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be("<p>code</p><p>line2</p>");
     }
 
     [Fact]
@@ -363,7 +363,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await _page.Keyboard.TypeAsync("X");
 
         await WaitForHiddenValueAsync(ServerEditorTestId, "<p>abXcd</p>");
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").InputValueAsync()).Should().Be("<p>abXcd</p>");
+        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be("<p>abXcd</p>");
     }
 
     [Fact]
@@ -450,7 +450,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await EditorRoot(ServerEditorTestId).Locator("[data-role='link-apply']").ClickAsync();
 
         await WaitForHiddenValueAsync(ServerEditorTestId, "<p>link</p>");
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").InputValueAsync()).Should().Be("<p>link</p>");
+        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be("<p>link</p>");
     }
 
     [Fact]
@@ -794,7 +794,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         const string savedHtml = "<div><p>Edited <strong>HTML</strong></p><p>Second line</p></div>";
         await WaitForHiddenValueAsync(ServerEditorTestId, savedHtml);
         (await root.Locator(".nt-rich-text-editor-surface").IsVisibleAsync()).Should().BeTrue();
-        (await root.Locator(".nt-rich-text-editor-hidden-input").InputValueAsync()).Should().Be(savedHtml);
+        (await root.Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be(savedHtml);
         await ClickToolbarButtonAsync(new("editHtml"));
         (await root.Locator("[data-role='html-source']").InputValueAsync()).Should().Contain("\n  <p>Edited <strong>HTML</strong></p>\n");
     }
