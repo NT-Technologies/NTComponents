@@ -1647,6 +1647,10 @@ describe('NTRichTextEditor runtime behavior', () => {
     expect(fixture.surface.dataset.empty).toBe('true');
     expect(hooks.surfaceToValue(fixture.surface)).toBe('');
 
+    fixture.surface.innerHTML = '<ul><li><br></li></ul>';
+    hooks.updateEmptyState(fixture.surface);
+    expect(fixture.surface.dataset.empty).toBe('false');
+
     hooks.applyHtmlToSurface(fixture.element, '<p><strong>Bold</strong></p>');
     expect(fixture.surface.innerHTML).toContain('<strong>Bold</strong>');
 
