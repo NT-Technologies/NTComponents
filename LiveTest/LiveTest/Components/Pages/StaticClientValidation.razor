@@ -1,0 +1,104 @@
+@page "/static-client-validation"
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using NTComponents
+
+@* Test fixture, not a demo: NTComponents.IntegrationTests drives it to cover .NET 11 client-side validation of NT inputs under
+   static SSR. Fields whose posted value differs from what they show post it through nt-form-value, which the validator must
+   check like a native field. NTInputDateRange nests its InputBase values, which register after .NET 11 builds the form's
+   client rules, so its form still posts and the server renders the messages. *@
+<NTForm Model="Input" FormName="static-client-validation" OnValidSubmit="HandleValidSubmit">
+    <DataAnnotationsValidator />
+    <NTInputText @bind-Value="Input.Name" Label="Name" />
+    <NTInputCurrency @bind-Value="Input.Price" Label="Price" SupportingText="From $1 to $1,000" />
+    <NTButton Type="ButtonType.Submit" Label="Submit" />
+    <output data-testid="submit-status">@_status</output>
+</NTForm>
+
+<NTForm Model="Choices" FormName="static-client-validation-choices" OnValidSubmit="HandleValidChoicesSubmit">
+    <DataAnnotationsValidator />
+    <NTSelect TValue="string" @bind-Value="Choices.Category" Label="Category">
+        <option value="">Choose a category</option>
+        <option value="tools">Tools</option>
+        <option value="parts">Parts</option>
+    </NTSelect>
+    <NTInputRadioGroup TValue="string" @bind-Value="Choices.Size" Label="Size">
+        <NTInputRadio TValue="string" Value="@("small")" Label="Small" />
+        <NTInputRadio TValue="string" Value="@("large")" Label="Large" />
+    </NTInputRadioGroup>
+    <NTCombobox TValue="string" @bind-Value="Choices.Roles" Items="_roles" Label="Roles" />
+    <NTRichTextEditor @bind-Value="Choices.Notes" Label="Notes" />
+    <NTButton Type="ButtonType.Submit" Label="Submit choices" />
+    <output data-testid="choices-status">@_choicesStatus</output>
+</NTForm>
+
+<NTForm Model="Dates" FormName="static-client-validation-dates">
+    <DataAnnotationsValidator />
+    <NTInputDateRange Label="Trip dates" @bind-StartDate="Dates.Start" @bind-EndDate="Dates.End" />
+    <NTButton Type="ButtonType.Submit" Label="Submit dates" />
+</NTForm>
+
+@code {
+    private static readonly IReadOnlyList<NTComboboxOption<string>> _roles = [new("admin", "Administrator"), new("editor", "Editor"), new("viewer", "Viewer")];
+    private string _status = "Not submitted.";
+    private string _choicesStatus = "Not submitted.";
+
+    [SupplyParameterFromForm(FormName = "static-client-validation")]
+    private ClientValidationModel Input { get; set; } = new();
+
+    [SupplyParameterFromForm(FormName = "static-client-validation-choices")]
+    private ChoicesModel Choices { get; set; } = new();
+
+    [SupplyParameterFromForm(FormName = "static-client-validation-dates")]
+    private DatesModel Dates { get; set; } = new();
+
+    // NTCombobox cannot be edited under static SSR, so tests prefill it through the query, with the editor so one submit checks both posted values.
+    [SupplyParameterFromQuery]
+    public bool Prefill { get; set; }
+
+    // A post that binds no values replaces a form's model with null.
+    protected override void OnInitialized() {
+        Input ??= new();
+        Choices ??= new();
+        Dates ??= new();
+        if (Prefill) {
+            Choices.Roles ??= ["admin", "editor"];
+            Choices.Notes ??= "Hello";
+        }
+    }
+
+    private void HandleValidSubmit() => _status = $"Submitted {Input.Name} at {Input.Price?.ToString(CultureInfo.InvariantCulture)}.";
+
+    private void HandleValidChoicesSubmit() => _choicesStatus = $"Submitted {Choices.Category}, {Choices.Size}, {string.Join("+", Choices.Roles ?? [])}.";
+
+    private sealed class ClientValidationModel {
+        [Required(ErrorMessage = "Enter a name.")]
+        public string? Name { get; set; }
+
+        [Required(ErrorMessage = "Enter a price.")]
+        [Range(1, 1000, ErrorMessage = "Enter a price from 1 to 1,000.")]
+        public decimal? Price { get; set; }
+    }
+
+    private sealed class ChoicesModel {
+        [Required(ErrorMessage = "Choose a category.")]
+        public string? Category { get; set; }
+
+        [Required(ErrorMessage = "Choose a size.")]
+        public string? Size { get; set; }
+
+        [Required(ErrorMessage = "Choose at least one role.")]
+        public IReadOnlyList<string>? Roles { get; set; }
+
+        [Required(ErrorMessage = "Enter notes.")]
+        public string? Notes { get; set; }
+    }
+
+    private sealed class DatesModel {
+        [Required(ErrorMessage = "Choose a start date.")]
+        public DateOnly? Start { get; set; }
+
+        [Required(ErrorMessage = "Choose an end date.")]
+        public DateOnly? End { get; set; }
+    }
+}

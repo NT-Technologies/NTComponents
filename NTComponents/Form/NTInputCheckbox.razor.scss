@@ -231,6 +231,14 @@ $nt-checkbox-exit-easing: motion.$nt-motion-easing-emphasized-accelerate;
         @include typescale.nt-body-small;
     }
 
+    // The .NET 11 client validator toggles the error element's hidden attribute; supporting text gives way while it shows,
+    // and a row holding only the hidden error element takes no space.
+    .nt-checkbox-supporting[hidden],
+    .nt-checkbox-supporting-row:not(:has(> :not([hidden]))),
+    .nt-checkbox-supporting-row:has(> .nt-checkbox-error-text:not([hidden])) > .nt-checkbox-supporting:not(.nt-checkbox-error-text) {
+        display: none;
+    }
+
     .nt-checkbox-error-text {
         color: var(--nt-checkbox-error-color);
     }
@@ -286,7 +294,9 @@ $nt-checkbox-exit-easing: motion.$nt-motion-easing-emphasized-accelerate;
         }
     }
 
-    &.nt-invalid.nt-modified {
+    // The .NET 11 client validator marks the named control invalid or valid without a server render.
+    &.nt-invalid.nt-modified:not(:has(input.valid)),
+    &:has(input.invalid) {
         --nt-checkbox-outline-color: var(--nt-checkbox-error-color);
         --nt-checkbox-focus-indicator-color: var(--nt-checkbox-error-color);
         --nt-checkbox-hover-outline-color: var(--nt-checkbox-error-color);

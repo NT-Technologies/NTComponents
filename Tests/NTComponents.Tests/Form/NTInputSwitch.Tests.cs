@@ -251,7 +251,7 @@ public class NTInputSwitch_Tests : BunitContext {
         cut.FindAll(".nt-switch-error-text").Should().HaveCount(1);
 
         input.Change(true);
-        cut.FindAll(".nt-switch-error-text").Should().BeEmpty();
+        cut.FindAll(".nt-switch-error-text:not([hidden])").Should().BeEmpty();
         cut.Find(".nt-switch").GetAttribute("class").Should().NotContain("nt-invalid");
 
         input.Change(false);

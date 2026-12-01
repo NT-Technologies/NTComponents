@@ -211,6 +211,13 @@ function updateHiddenInputs(state: ComboboxState): void {
         return;
     }
 
+    // On .NET 11 one nt-form-value posts every selected value, so the client validator can check the field.
+    const formValue = state.hiddenContainer.querySelector<HTMLElement & { values: string[] }>('nt-form-value');
+    if (formValue) {
+        formValue.values = [...state.selectedValues];
+        return;
+    }
+
     const fragment = document.createDocumentFragment();
     for (const value of state.selectedValues) {
         const hiddenInput = document.createElement('input');

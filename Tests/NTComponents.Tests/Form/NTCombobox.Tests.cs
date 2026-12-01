@@ -133,10 +133,15 @@ public class NTCombobox_Tests : BunitContext {
 
         var cut = RenderCombobox(model);
 
+#if NET11_0_OR_GREATER
+        // .NET 11 posts every selection through one nt-form-value, which its static SSR client validator can check.
+        cut.Find("nt-form-value[name='model.Tags']").GetAttribute("data-values").Should().Be("""["design","engineering"]""");
+#else
         var hiddenInputs = cut.FindAll("input[type='hidden'][name='model.Tags']");
         hiddenInputs.Should().HaveCount(2);
         hiddenInputs[0].GetAttribute("value").Should().Be("design");
         hiddenInputs[1].GetAttribute("value").Should().Be("engineering");
+#endif
         cut.Find("input[role='combobox']").HasAttribute("name").Should().BeFalse();
     }
 

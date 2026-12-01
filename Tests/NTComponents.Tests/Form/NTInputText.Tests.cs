@@ -301,7 +301,7 @@ public class NTInputText_Tests : BunitContext {
         input.HasAttribute("onkeydown").Should().BeFalse();
         input.HasAttribute("onkeyup").Should().BeFalse();
         input.HasAttribute("name").Should().BeFalse();
-        cut.Find("input[type=hidden][name]").GetAttribute("value").Should().Be("1234567890");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("1234567890");
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public class NTInputText_Tests : BunitContext {
 
         input.GetAttribute("value").Should().Be("+44 1234 567890");
         input.GetAttribute("phoneMask").Should().Be("+## #### ######");
-        cut.Find("input[type=hidden][name]").GetAttribute("value").Should().Be("44 1234567890");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("44 1234567890");
     }
 
     [Fact]

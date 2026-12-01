@@ -135,7 +135,7 @@ public class NTTypeahead_Branches_Tests : BunitContext {
 
         cut.WaitForAssertion(() => cut.FindAll(".nt-combobox-option").Should().HaveCount(3));
         model.Value.Should().Be("Alpha");
-        cut.Find("input[type='hidden']").GetAttribute("value").Should().Be("Alpha");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("Alpha");
     }
 
     /// <summary>Behavior source: ResetSelectionOnInput only clears the selected value when typed text differs from its ItemTextSelector representation.</summary>
@@ -203,7 +203,7 @@ public class NTTypeahead_Branches_Tests : BunitContext {
         selected.Should().Be("Alpha");
         bindAfter.Should().Be("Alpha");
         cut.Find("input[role='combobox']").GetAttribute("value").Should().Be("Alpha");
-        cut.Find("input[type='hidden']").GetAttribute("value").Should().Be("Alpha");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("Alpha");
         cut.Find("input[role='combobox']").GetAttribute("aria-expanded").Should().Be("false");
     }
 
@@ -220,7 +220,7 @@ public class NTTypeahead_Branches_Tests : BunitContext {
         await cut.Find("input[role='combobox']").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
 
         model.Value.Should().Be("Alpha");
-        cut.Find("input[type='hidden']").GetAttribute("value").Should().Be("Alpha");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("Alpha");
     }
 
     /// <summary>Behavior source: keyboard selection and movement operate on available suggestions, so they are observable no-ops when none exist.</summary>

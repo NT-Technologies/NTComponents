@@ -518,7 +518,7 @@ public class NTInputCheckbox_Tests : BunitContext {
         cut.FindAll(".nt-checkbox-error-text").Should().HaveCount(1);
 
         input.Change(true);
-        cut.FindAll(".nt-checkbox-error-text").Should().BeEmpty();
+        cut.FindAll(".nt-checkbox-error-text:not([hidden])").Should().BeEmpty();
         cut.Find(".nt-checkbox").GetAttribute("class").Should().NotContain("nt-invalid");
 
         input.Change(false);

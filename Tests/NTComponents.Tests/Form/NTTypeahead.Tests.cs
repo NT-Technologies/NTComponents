@@ -48,7 +48,7 @@ public class NTTypeahead_Tests : BunitContext {
         input.HasAttribute("onkeypress").Should().BeFalse();
         input.GetAttribute("aria-controls").Should().Be("city-typeahead-listbox");
         input.GetAttribute("data-nt-typeahead-input").Should().Be("true");
-        cut.Find("input[type='hidden']").GetAttribute("name").Should().Be("model.City");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("name").Should().Be("model.City");
         cut.Find(".nt-input").GetAttribute("class").Should().Contain("nt-typeahead");
         var menu = cut.Find("[data-nt-typeahead-menu='true']");
         menu.HasAttribute("hidden").Should().BeTrue();
@@ -678,7 +678,7 @@ public class NTTypeahead_Tests : BunitContext {
         searchText.Should().BeNull();
         bindAfterValues.Should().Equal(CityOptions[1], null);
         cut.Find("input[role='combobox']").GetAttribute("value").Should().BeNullOrEmpty();
-        cut.Find("input[type='hidden']").GetAttribute("value").Should().BeEmpty();
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().BeEmpty();
         cut.FindAll(".nt-typeahead-clear-button").Should().BeEmpty();
     }
 
@@ -761,7 +761,7 @@ public class NTTypeahead_Tests : BunitContext {
         var cut = RenderTypeahead(model, parameters => parameters.Add(p => p.ItemValueSelector, item => $"{item.Name}|{item.State}"));
 
         cut.Find("input[role='combobox']").HasAttribute("name").Should().BeFalse();
-        var hiddenInput = cut.Find("input[type='hidden']");
+        var hiddenInput = cut.Find("nt-form-value[name], input[type=hidden][name]");
         hiddenInput.GetAttribute("name").Should().Be("model.City");
         hiddenInput.GetAttribute("value").Should().Be("Austin|Texas");
     }
@@ -775,7 +775,7 @@ public class NTTypeahead_Tests : BunitContext {
         var cut = RenderTypeahead(model, parameters => parameters.Add(p => p.SubmitValue, false));
 
         cut.Find("input[role='combobox']").HasAttribute("name").Should().BeFalse();
-        cut.FindAll("input[type='hidden']").Should().BeEmpty();
+        cut.FindAll("nt-form-value[name], input[type=hidden][name]").Should().BeEmpty();
     }
 
     [Fact]
@@ -843,7 +843,7 @@ public class NTTypeahead_Tests : BunitContext {
 
         model.City.Should().Be(CityOptions[0]);
         cut.Find(".nt-input").GetAttribute("class").Should().NotContain("nt-invalid");
-        cut.FindAll(".nt-input-error-text").Should().BeEmpty();
+        cut.FindAll(".nt-input-error-text:not([hidden])").Should().BeEmpty();
     }
 
     [Fact]
