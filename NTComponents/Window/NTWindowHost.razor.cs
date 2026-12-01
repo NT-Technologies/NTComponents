@@ -13,7 +13,7 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders managed floating windows and preserves their DOM during enhanced static navigation.",
+    CompatibilitySummary = "Renders the managed floating windows present during the request.",
     CompatibilityDetails = "Static SSR emits managed windows present during the request and marks the host as permanent. Live collection changes require an interactive scoped service shared by the caller and host; independent static requests use independent scopes.")]
 public partial class NTWindowHost : NTComponentBase, IDisposable {
 

@@ -18,9 +18,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders the picker panel and a hidden value input; the browser module drives all interaction.",
-    CompatibilityDetails = "Static SSR renders the panel markup and posts the hidden input when Name is set. Pointer and keyboard interaction, format switching, and live preview come from the browser module, and ValueChanged requires an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders the picker panel and a hidden value input; the component's script drives all interaction.",
+    CompatibilityDetails = "Static SSR renders the panel markup and posts the hidden input when Name is set. Pointer and keyboard interaction, format switching, and live preview come from the page script, which runs without an interactive render mode.")]
 public partial class NTColorPicker {
 
     private static readonly (string Key, string Label)[] RgbChannels = [("r", "R"), ("g", "G"), ("b", "B")];

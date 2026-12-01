@@ -10,9 +10,9 @@ namespace NTComponents;
 ///     Represents a navigation item that registers itself with an <see cref="NTMenu" />.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Participates in parent component rendering and inherits the parent interaction model.",
-    CompatibilityDetails = "The parent menu can emit a usable anchor in static SSR. Menu closing, submenu coordination, and focus behavior are enhanced by the parent menu script.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native anchor inside NTMenu.",
+    CompatibilityDetails = "The parent menu emits a working anchor in static SSR. Menu closing, submenu coordination, and focus behavior come from the parent menu's script.")]
 public class NTMenuAnchorItem : Microsoft.AspNetCore.Components.IComponent, INTMenuItem, INTBadgeable, IDisposable {
     private NTMenu? _registeredParent;
 

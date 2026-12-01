@@ -14,9 +14,9 @@ namespace NTComponents;
 /// </remarks>
 /// <typeparam name="TValue">The field value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Provides native field markup, names, and validation display that work in static SSR.",
+    CompatibilityDetails = "Derived fields render named native controls that post with the form and show validation messages from the server in static SSR. Any script a derived field needs is loaded by that field.")]
 public abstract class NTFieldBase<TValue> : NTFormControlBase<TValue> {
     [ThreadStatic]
     private static StringBuilder? _cachedRootClassBuilder;

@@ -27,9 +27,9 @@ namespace NTComponents;
 /// application policy requires the dialog to remain open. </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a native dialog element and enhances lifecycle control with JavaScript.",
-    CompatibilityDetails = "Static SSR can render the dialog markup, including an initially open dialog. Programmatic open and close APIs, cancelable lifecycle callbacks, backdrop behavior, and Escape handling require the browser module.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native dialog element and controls it with its page script.",
+    CompatibilityDetails = "Static SSR renders the dialog markup, including an initially open dialog, and its page script handles command buttons, backdrop clicks, and Escape without interactivity. The OpenAsync, CloseAsync, and RefreshAsync methods and the Open parameter changing after render require an interactive render mode.")]
 public partial class NTDialog {
     /// <summary>
     /// Gets the isolated JavaScript module path for <see cref="NTDialog" />.

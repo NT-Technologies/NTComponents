@@ -27,8 +27,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
-    CompatibilitySummary = "Requires interactivity for button-group selection changes.",
-    CompatibilityDetails = "Initial buttons and selected values can render statically, but changing selection, hidden selected values, and selection callbacks require an interactive Blazor render mode.")]
+    CompatibilitySummary = "Requires interactivity for button-group selection.",
+    CompatibilityDetails = "Initial buttons and selected values render statically, but changing the selection and updating the hidden form values and validation message happen through Blazor click handlers and require an interactive render mode.")]
 public partial class NTButtonGroup<TObjectType> : NTComponentBase {
 
     /// <summary>

@@ -41,8 +41,8 @@ public enum NTDataGridAppearance {
 [CascadingTypeParameter(nameof(TItem))]
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders grid markup in static SSR and enhances sorting, paging, and virtualization interactively.",
-    CompatibilityDetails = "Static SSR can emit the current table rows and query-link sorting or paging. Interactive sorting, paging, row callbacks, and Virtualize mode require an interactive render mode or browser enhancement.")]
+    CompatibilitySummary = "Renders grid rows in static SSR and enhances sorting, paging, expansion, and virtualization interactively.",
+    CompatibilityDetails = "Static SSR emits the current table rows and query-link sorting or paging. Interactive sorting and paging controls, the page-size select, row expansion, and Virtualize mode require an interactive render mode.")]
 public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] TItem> : IDisposable where TItem : class {
     // Indexed by striped state (none, odd, even) * 2 + clickable, so rendering a row allocates no class string.
     private static readonly string[] _rowClasses = [

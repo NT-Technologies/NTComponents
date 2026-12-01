@@ -17,8 +17,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a native file-input fallback and enhances upload processing when interactive.",
-    CompatibilityDetails = "Static SSR can emit the file input shell for native form posts. Blazor IBrowserFile processing, progress reporting, and upload callbacks require an interactive render mode.")]
+    CompatibilitySummary = "Renders a native file input that posts in static SSR and adds upload processing when interactive.",
+    CompatibilityDetails = "Static SSR renders the named native file input for form posts. The InputFile, selected-file display, upload button, per-file list, and progress reporting need an interactive render mode.")]
 public partial class NTFileUpload {
     private static readonly TimeSpan MinimumProcessingIndicatorDuration = TimeSpan.FromMilliseconds(150);
 

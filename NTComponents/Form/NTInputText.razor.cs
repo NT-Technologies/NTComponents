@@ -13,9 +13,9 @@ namespace NTComponents;
 ///     so browsers can provide the right keyboard, autofill, validation hints, and built-in behavior for the requested data.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a native text input for static SSR and form posts.",
-    CompatibilityDetails = "The control emits native text input markup, labels, supporting text, and named values. Live binding, validation updates, and specialized client-side formatting require interactive enhancement or form post handling.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native text input that posts with the form in static SSR.",
+    CompatibilityDetails = "The control emits a named native text input, labels, supporting text, and a character counter updated by the library script. No interactive render mode is required.")]
 public partial class NTInputText {
 
     /// <summary>

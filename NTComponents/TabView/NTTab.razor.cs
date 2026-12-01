@@ -9,9 +9,9 @@ namespace NTComponents;
 ///     Content pane and header metadata for <see cref="NTTabView" />.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Participates in parent component rendering and inherits the parent interaction model.",
-    CompatibilityDetails = "The selected panel content is present in the static response. Tab switching, query-string activation after load, and keyboard navigation depend on the parent tab-view script.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a tab panel that the parent tab view's page script shows and hides.",
+    CompatibilityDetails = "The selected panel content is present in the static response. Tab switching, query-string activation, and keyboard navigation come from the parent NTTabView page script, which needs no interactive render mode.")]
 public partial class NTTab : INTBadgeable {
     private HeaderMetadata? _headerMetadata;
     private int _sequence;

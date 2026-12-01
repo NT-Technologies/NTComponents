@@ -23,8 +23,8 @@ namespace NTComponents;
 [ExcludeFromCodeCoverage]
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders form markup for static SSR.",
-    CompatibilityDetails = "The form can participate in native posts when controls emit names. EditContext validation events, submit callbacks, and bound model updates require an interactive render mode.")]
+    CompatibilitySummary = "Renders form markup that posts natively in static SSR.",
+    CompatibilityDetails = "The form posts natively when controls emit names, and static SSR validation messages render on the server. Client-side novalidate and live EditContext validation updates apply only in an interactive render mode.")]
 public sealed class NTForm : EditForm {
     private readonly RenderFragment _childContent;
 

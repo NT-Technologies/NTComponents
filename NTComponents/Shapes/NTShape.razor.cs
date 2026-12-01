@@ -8,9 +8,9 @@ namespace NTComponents;
 ///     Clips arbitrary child content to a Material-inspired expressive shape.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a static shape and enhances shape transitions with JavaScript.",
-    CompatibilityDetails = "Static SSR emits the initial shape clip path and content. The page script updates path data for animated shape changes after the browser loads.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a static shape and animates shape changes with the component's script.",
+    CompatibilityDetails = "Static SSR emits the initial shape clip path and content. The component's script, loaded as a page script, updates path data for animated shape changes in the browser.")]
 public partial class NTShape : NTPageScriptComponent<NTShape> {
 
     /// <summary>

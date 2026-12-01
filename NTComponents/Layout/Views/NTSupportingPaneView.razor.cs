@@ -16,9 +16,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static markup and enhances behavior with browser JavaScript.",
-    CompatibilityDetails = "Static SSR emits the component shell and accessible markup. The browser module adds richer behavior after the page reaches the browser.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders static markup and enhances it with the component's own page script.",
+    CompatibilityDetails = "Static SSR emits the main and supporting panes. Pane mode controls and stacking come from the component's page script, which needs no interactive render mode.")]
 public partial class NTSupportingPaneView {
 
     /// <inheritdoc />

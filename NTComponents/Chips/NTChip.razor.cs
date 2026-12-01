@@ -20,8 +20,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders native chip buttons, anchors, checkboxes, and popover triggers in static SSR.",
-    CompatibilityDetails = "Static SSR preserves link, button, checkbox, and menu-trigger markup. Blazor callbacks, selected-state binding, removal callbacks, and menu synchronization require interactive enhancement.")]
+    CompatibilitySummary = "Renders native chip links, buttons, checkboxes, and popover triggers in static SSR.",
+    CompatibilityDetails = "Static SSR renders links, buttons, a checkbox that posts with the form, and menu chips that open through NTMenu's script. The filter chip's selected check icon and selected-state classes update only in an interactive render mode.")]
 public partial class NTChip : NTComponentBase, INTBadgeable {
     private bool _appearanceWasProvided;
     private bool _backgroundColorWasProvided;

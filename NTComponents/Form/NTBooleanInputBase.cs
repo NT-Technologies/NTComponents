@@ -15,8 +15,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders native form markup that works with static SSR and form posts.",
-    CompatibilityDetails = "The native control can participate in static SSR and normal form posts. Blazor binding callbacks and live validation updates require interactivity or a subsequent render.")]
+    CompatibilitySummary = "Provides native boolean input markup and form-post fallbacks that work in static SSR.",
+    CompatibilityDetails = "Derived controls render a named native input plus hidden fallback values so the state posts with the form in static SSR. No script is required.")]
 public abstract class NTBooleanInputBase : NTFormControlBase<bool> {
     /// <summary>
     ///     Gets the native input attributes owned by all boolean inputs.

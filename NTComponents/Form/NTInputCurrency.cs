@@ -25,8 +25,8 @@ namespace NTComponents;
 /// </remarks>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    CompatibilitySummary = "Renders a text input that posts the decimal value in static SSR and formats the currency display when interactive.",
+    CompatibilityDetails = "Static SSR renders the named text input and a posted decimal value that the library script keeps in sync while typing. Reformatting the display to the currency format after blur needs an interactive render mode.")]
 public class NTInputCurrency : NTInputNumeric<decimal> {
     // Resolving a currency symbol can scan every specific culture, so share each resolved format culture. It is never mutated.
     private static readonly ConcurrentDictionary<(string CultureCode, string CurrencyCode), CultureInfo> FormatCultures = new();

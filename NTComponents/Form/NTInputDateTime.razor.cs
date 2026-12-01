@@ -12,9 +12,9 @@ namespace NTComponents;
 /// </summary>
 /// <typeparam name="DateTimeType">The date/time value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders native date and time input markup and enhances custom picker behavior with script.",
-    CompatibilityDetails = "Static SSR emits native date/time-compatible input attributes for form posts. The custom picker, live parsing, and validation updates require browser or Blazor enhancement.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders native date and time input markup and adds the custom picker with its script.",
+    CompatibilityDetails = "Static SSR emits a named native input with date/time attributes that posts with the form. The custom picker popover comes from the component's page script, which runs without an interactive render mode.")]
 public partial class NTInputDateTime<DateTimeType> {
 
     private const string JsModulePath = "./_content/NTComponents/Form/NTInputDateTime.razor.js";

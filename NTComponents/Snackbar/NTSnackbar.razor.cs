@@ -33,9 +33,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a snackbar host and registers the browser snackbar bridge.",
-    CompatibilityDetails = "Static SSR emits the host container and page script. Displaying queued snackbars requires the browser module or the interactive snackbar service after the page reaches the browser.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a snackbar host and registers the browser snackbar script.",
+    CompatibilityDetails = "Static SSR emits the host container and page script, and snackbars can be queued with window.NTSnackbar from browser script. Showing snackbars from .NET through INTSnackbarService requires an interactive render mode.")]
 public partial class NTSnackbar {
     private const string _queueScriptFormat = """
     (() => {{

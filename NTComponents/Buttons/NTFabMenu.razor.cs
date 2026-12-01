@@ -21,9 +21,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a native popover-backed FAB menu and enhances state sync with JavaScript.",
-    CompatibilityDetails = "Static SSR emits the FAB trigger and popover panel. The browser module adds focus handling, item-click closing, ripple registration, and open-state change notifications to Blazor.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native popover FAB menu driven by the component's script.",
+    CompatibilityDetails = "Static SSR emits the FAB trigger and popover panel, which opens and closes natively. The component's script adds focus handling, item-click closing, and ripple registration. Only OpenAsync and CloseAsync need an interactive render mode.")]
 public partial class NTFabMenu {
 
     /// <summary>

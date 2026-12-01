@@ -20,9 +20,9 @@ namespace NTComponents;
 /// </remarks>
 /// <typeparam name="TValue">The bound value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Provides native form-control markup, names, and validation display that work in static SSR.",
+    CompatibilityDetails = "Derived controls render named native inputs that post with the form and show validation messages from the server in static SSR. Any script a derived control needs is loaded by that control.")]
 public abstract class NTFormControlBaseCore<TValue> : NTValidationInputBase<TValue> {
     private string _generatedInputId = "nt-form-control-field";
     private string? _generatedInputIdPrefix;
@@ -609,9 +609,9 @@ public abstract class NTFormControlBaseCore<TValue> : NTValidationInputBase<TVal
 /// </summary>
 /// <typeparam name="TValue">The bound value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Provides native form-control markup, names, and validation display that work in static SSR.",
+    CompatibilityDetails = "Derived controls render named native inputs that post with the form and show validation messages from the server in static SSR. Any script a derived control needs is loaded by that control.")]
 public abstract class NTFormControlBase<TValue> : NTFormControlBaseCore<TValue> {
     /// <summary>
     ///     Gets or sets the icon shown before the control content.

@@ -14,9 +14,9 @@ namespace NTComponents;
 ///     extended FAB; otherwise it renders as an icon-only FAB and requires <see cref="AriaLabel" />.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native button in static SSR.",
+    CompatibilityDetails = "Static SSR renders a native button, including submit and reset types, and the ripple effect runs from the component's script. It has no state of its own that needs interactivity.")]
 public partial class NTFabButton : NTButtonBase, INTBadgeable {
     /// <inheritdoc />
     [Parameter]

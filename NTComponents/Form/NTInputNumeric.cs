@@ -20,9 +20,9 @@ namespace NTComponents;
 /// </remarks>
 /// <typeparam name="TNumber">The non-nullable numeric value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders useful static HTML and adds Blazor behavior when interactive.",
-    CompatibilityDetails = "Static SSR preserves the rendered markup and native browser behavior. EventCallback handlers, bound state updates, and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native numeric input that posts with the form in static SSR.",
+    CompatibilityDetails = "The named native input carries min, max, and step attributes and posts with the form in static SSR. No script is required.")]
 public class NTInputNumeric<TNumber> : NTInputBase<TNumber?> where TNumber : struct, INumber<TNumber> {
 
     /// <inheritdoc />

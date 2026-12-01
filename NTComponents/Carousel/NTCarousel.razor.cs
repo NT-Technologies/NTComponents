@@ -9,9 +9,9 @@ namespace NTComponents;
 ///     A progressively enhanced Material 3 carousel with responsive keyline layouts, native scrolling, pointer dragging, parallax media, and accessible keyboard navigation.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders an accessible native-scrolling carousel and enhances it with Material 3 keyline motion.",
-    CompatibilityDetails = "Static SSR emits ordered slides, labels, and a usable overflow surface. Dynamic keyline sizing, parallax, momentum, autoplay, and index synchronization require the browser module.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders an accessible native-scrolling carousel and enhances it with Material 3 keyline motion through its page script.",
+    CompatibilityDetails = "Static SSR emits ordered slides, labels, and a usable overflow surface. Its page script, which runs without interactivity, adds keyline sizing, parallax, momentum, autoplay, and dragging.")]
 public partial class NTCarousel {
 
     /// <summary>

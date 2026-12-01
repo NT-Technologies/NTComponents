@@ -20,9 +20,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a hex text field that posts in static SSR and adds the swatch preview and color picker popover with script.",
-    CompatibilityDetails = "Static SSR renders a named text input that posts the hex value and the popover markup. The browser module opens the popover, previews colors live, and dispatches input and change events; bound state updates and live validation require an interactive render mode.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a hex text field that posts in static SSR and adds the swatch preview and color picker popover with its script.",
+    CompatibilityDetails = "Static SSR renders a named text input that posts the hex value and the popover markup. The component's page script opens the popover, previews colors live, and dispatches input and change events without an interactive render mode.")]
 public partial class NTInputColor {
 
     private const string JsModulePath = "./_content/NTComponents/Form/NTInputColor.razor.js";

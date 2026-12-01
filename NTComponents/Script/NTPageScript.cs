@@ -8,9 +8,9 @@ namespace NTComponents;
 ///     A Blazor component that renders a custom script element with a specified source.
 /// </summary>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a static page-script marker that the browser-side loader enhances.",
-    CompatibilityDetails = "Static SSR emits the custom nt-page-script element with the requested source. The browser-side loader consumes that marker to load component scripts after the page reaches the browser.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a page-script marker that the browser-side loader runs.",
+    CompatibilityDetails = "Static SSR emits the custom nt-page-script element with the requested source, and the shipped loader script loads it in the browser without an interactive render mode.")]
 public class NTPageScript : ComponentBase {
 
     /// <summary>

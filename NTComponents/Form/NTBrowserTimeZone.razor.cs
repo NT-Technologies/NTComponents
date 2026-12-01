@@ -13,9 +13,9 @@ namespace NTComponents;
 ///     resulting value by name, while interactive components receive it through <see cref="ValueChanged" />.
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders a hidden form field with a UTC fallback during static SSR and replaces it with the browser time zone after page load.",
-    CompatibilityDetails = "The initial server render uses FallbackValue because no browser time zone is available. Browser enhancement replaces the named field when detection succeeds and raises ValueChanged with the detected or fallback value when Blazor is interactive.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a hidden form field with a UTC fallback and replaces it with the browser time zone through its script.",
+    CompatibilityDetails = "The named hidden field renders FallbackValue on the server and posts with the form. The component's page script runs in static SSR and replaces the value with the browser time zone when detection succeeds.")]
 public partial class NTBrowserTimeZone {
     private const string BrowserTimeZoneJsModulePath = "./_content/NTComponents/Form/NTBrowserTimeZone.razor.js";
 

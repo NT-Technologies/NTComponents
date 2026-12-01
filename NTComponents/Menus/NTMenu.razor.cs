@@ -33,9 +33,9 @@ namespace NTComponents;
 ///     </code>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders native popover menu markup and enhances placement and keyboard behavior.",
-    CompatibilityDetails = "Static SSR emits the menu surface, popover attributes, and item markup. The browser module enhances anchoring, submenu behavior, focus, and item-click closing.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders a native popover menu enhanced by the component's script.",
+    CompatibilityDetails = "Static SSR emits the menu surface, popover attributes, and item markup. The component's script handles anchoring, submenu behavior, focus, and item-click closing.")]
 public partial class NTMenu {
 
     /// <summary>

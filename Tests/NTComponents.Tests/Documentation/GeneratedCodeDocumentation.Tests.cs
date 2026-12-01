@@ -180,7 +180,7 @@ public class GeneratedCodeDocumentation_Tests {
         buttonType!.RenderCompatibility.Should().Be("ProgressivelyEnhanced");
         buttonType.IsSsrCompatible.Should().BeTrue();
         buttonType.CompatibilitySummary.Should().Contain("native button");
-        buttonType.CompatibilityDetails.Should().Contain("EventCallback");
+        buttonType.CompatibilityDetails.Should().Contain("IsToggleButton");
     }
 
     [Fact]

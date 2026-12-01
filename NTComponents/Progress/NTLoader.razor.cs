@@ -27,9 +27,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders an accessible static loader and enhances shape motion with JavaScript.",
-    CompatibilityDetails = "Static SSR emits the progressbar shell, initial shape, ARIA attributes, and data attributes. The isolated module drives morphing shape animation after the page reaches the browser.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders an accessible loader and animates shape motion with the component's script.",
+    CompatibilityDetails = "Static SSR emits the progressbar shell, initial shape, ARIA attributes, and data attributes. The component's page script drives the morphing shape animation without Blazor interop.")]
 public partial class NTLoader : NTDisposableComponentBase, INTPageScriptComponent<NTLoader> {
 
     /// <summary>

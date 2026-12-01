@@ -21,9 +21,9 @@ namespace NTComponents;
 ///     </para>
 /// </remarks>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders content statically; Visible-triggered animation is enhanced with JavaScript, Render-triggered animation is CSS only.",
-    CompatibilityDetails = "Child content renders in static SSR. The Visible trigger adds IntersectionObserver-driven animation after the page reaches the browser. The Render trigger uses CSS @starting-style and needs no script. The Manual trigger and the OnEntered and OnExited callbacks require interactivity.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders content statically; Visible-triggered animation is driven by its page script, Render-triggered animation is CSS only.",
+    CompatibilityDetails = "Child content renders in static SSR. The Visible trigger uses the component's page script for IntersectionObserver-driven animation, which runs without interactivity. The Render trigger uses CSS @starting-style and needs no script, and the Manual trigger follows the Visible parameter value at render time.")]
 public partial class NTAnimation : NTPageScriptComponent<NTAnimation> {
     private const NTMotionDuration DefaultEnterDuration = NTMotionDuration.Ms400;
     private const NTMotionEasing DefaultEnterEasing = NTMotionEasing.EmphasizedDecelerate;

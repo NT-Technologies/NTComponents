@@ -19,9 +19,9 @@ namespace NTComponents;
 /// </remarks>
 /// <typeparam name="TNumber">The numeric value type.</typeparam>
 [NTDocumentation(
-    RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders native range inputs for static SSR and enhances slider visuals with script.",
-    CompatibilityDetails = "The component emits native range inputs and named values. Browser scripting keeps visual tracks and value indicators synchronized; live binding requires interactivity.")]
+    RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
+    CompatibilitySummary = "Renders two native range inputs and keeps the slider visuals in sync with its script.",
+    CompatibilityDetails = "The named native range inputs post with the form in static SSR. The component's page script keeps tracks and value indicators synchronized without an interactive render mode.")]
 public partial class NTInputRangeSlider<TNumber> where TNumber : struct, INumber<TNumber> {
     private const string RangeSliderJsModulePath = "./_content/NTComponents/Form/NTInputRangeSlider.razor.js";
     private static readonly HashSet<string> ExplicitInputAttributeNames = new(StringComparer.OrdinalIgnoreCase) {

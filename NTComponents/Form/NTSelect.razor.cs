@@ -41,8 +41,8 @@ namespace NTComponents;
 /// <typeparam name="TValue">The selected value type.</typeparam>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
-    CompatibilitySummary = "Renders a native select that works with static SSR and form posts.",
-    CompatibilityDetails = "The component intentionally uses a real HTML select and native option content. Blazor binding callbacks and live validation updates still require interactivity or form post handling.")]
+    CompatibilitySummary = "Renders a native select that posts with the form in static SSR.",
+    CompatibilityDetails = "The component uses a real HTML select and native option content, so selection and form posts work without script or an interactive render mode.")]
 public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TValue> {
     private static readonly Type NullableValueType = Nullable.GetUnderlyingType(typeof(TValue)) ?? typeof(TValue);
 
