@@ -430,18 +430,34 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     private string? ScrollStyle => Virtualize && !FullHeight ? $"max-height: {Math.Max(1, VirtualizationInitialItemCount) * ResolvedVirtualizationItemSize}px;" : null;
 
     /// <summary>Refreshes the data grid by re-resolving the current data source and updating the rendered rows.</summary>
-    public Task RefreshDataGridAsync(CancellationToken cancellationToken = default) => _disposed ? Task.CompletedTask : InvokeAsync(async () => {
+    public Task RefreshDataGridAsync(CancellationToken cancellationToken = default) => RefreshDataGridAsync(false, cancellationToken);
+
+    /// <summary>Refreshes the data grid and, when <paramref name="resetToFirstPage" /> is <see langword="true" />, first moves a paginated grid to its first page.</summary>
+    /// <remarks>
+    /// Pass <see langword="true" /> when a filter outside the grid changes, so the new results start on the first page with one
+    /// provider request. The grid raises <see cref="PageIndexChanged" /> and updates the URL when the page changes.
+    /// </remarks>
+    public Task RefreshDataGridAsync(bool resetToFirstPage, CancellationToken cancellationToken = default) => _disposed ? Task.CompletedTask : InvokeAsync(async () => {
         if (_disposed) {
             return;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        var uriUpdate = ValueTask.CompletedTask;
+        if (resetToFirstPage && ShowPagination && CurrentPageIndex > 0) {
+            _currentPageIndex = 0;
+            uriUpdate = UpdateBrowserUriAsync();
+            await PageIndexChanged.InvokeAsync(0);
+        }
+
         if (!Virtualize) {
             await RefreshDataAsync(cancellationToken);
         }
         else if (_virtualizer is not null) {
             await _virtualizer.RefreshDataAsync(cancellationToken);
         }
+
+        await uriUpdate;
 
         if (!_disposed) {
             StateHasChanged();
