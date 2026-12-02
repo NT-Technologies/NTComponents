@@ -676,6 +676,10 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             await SetTotalItemCountAsync(result.TotalItemCount);
             _restoredProviderResult = restored;
             _hasLoadedProviderResult = true;
+            // A smaller total, such as after a filter or delete, can leave the grid past its last page, so move to the last page that exists.
+            if (CurrentPageIndex >= PageCount) {
+                await GoToPageAsync(PageCount - 1);
+            }
         }
         catch (OperationCanceledException) when (!_disposed && !ReferenceEquals(_refreshCancellation, refreshCancellation)) {
             // A newer refresh owns the rendered state.

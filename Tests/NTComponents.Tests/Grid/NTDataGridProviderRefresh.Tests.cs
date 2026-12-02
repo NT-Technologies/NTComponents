@@ -435,6 +435,46 @@ public class NTDataGridProviderRefresh_Tests : BunitContext {
         pending[1].CancellationToken.IsCancellationRequested.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(3, 1)]
+    [InlineData(1, 0)]
+    [InlineData(0, 0)]
+    public async Task RefreshAfterTotalShrinks_MovesToLastPageThatExists(int matchCount, int expectedPageIndex) {
+        var calls = new List<NTDataGridItemsProviderRequest<GridItem>>();
+        var pageIndexes = new List<int>();
+        var total = 5;
+        NTDataGridItemsProvider<GridItem> provider = request => {
+            calls.Add(request);
+            var matches = Enumerable.Range(1, total).Select(id => new GridItem(id, $"Item {id}", id)).Skip(request.StartIndex).Take(request.Count ?? total).ToArray();
+            return ValueTask.FromResult(new NTItemsProviderResult<GridItem>(matches, total));
+        };
+        var cut = Render<NTDataGrid<GridItem>>(parameters => parameters
+            .Add(grid => grid.ItemsProvider, provider)
+            .Add(grid => grid.ShowPagination, true)
+            .Add(grid => grid.PageSize, 2)
+            .Add(grid => grid.PageIndexChanged, (int index) => pageIndexes.Add(index))
+            .Add(grid => grid.ChildContent, Columns));
+        cut.WaitForAssertion(() => calls.Should().HaveCount(1));
+        cut.Find(".pagination-next-page").Click();
+        cut.WaitForAssertion(() => calls.Should().HaveCount(2));
+        cut.Find(".pagination-next-page").Click();
+        cut.WaitForAssertion(() => calls.Should().HaveCount(3));
+        calls[2].StartIndex.Should().Be(4);
+
+        total = matchCount;
+        await cut.Instance.RefreshDataGridAsync(Xunit.TestContext.Current.CancellationToken);
+
+        cut.WaitForAssertion(() => {
+            calls.Should().HaveCount(5);
+            calls[3].StartIndex.Should().Be(4);
+            calls[4].StartIndex.Should().Be(expectedPageIndex * 2);
+            pageIndexes.Should().Equal(1, 2, expectedPageIndex);
+            cut.FindAll("tbody tr.nt-data-grid-row").Count(row => row.TextContent.Contains("Item", StringComparison.Ordinal)).Should().Be(Math.Min(2, matchCount - expectedPageIndex * 2));
+            var uriUpdate = JSInterop.Invocations.Last(invocation => invocation.Identifier == "NTComponents.updateGridUri");
+            uriUpdate.Arguments[0].Should().BeOfType<string>().Subject.Should().Contain($"ntdg-page={expectedPageIndex + 1}");
+        });
+    }
+
     private static NTDataGridItemsProvider<GridItem> TrackRequests(List<NTDataGridItemsProviderRequest<GridItem>> calls) => request => {
         calls.Add(request);
         return ValueTask.FromResult(CreateResult(request));
