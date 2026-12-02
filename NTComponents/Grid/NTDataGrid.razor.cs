@@ -842,6 +842,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         if (column.CanSort) {
             SetSorts(GetNextSorts(column));
             _currentPageIndex = 0;
+            var uriUpdate = UpdateBrowserUriAsync();
             await PageIndexChanged.InvokeAsync(0);
             if (Virtualize) {
                 _virtualizeVersion++;
@@ -851,7 +852,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
                 await RefreshDataAsync();
             }
 
-            await UpdateBrowserUriAsync();
+            await uriUpdate;
         }
     }
 
@@ -859,9 +860,10 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         var nextPageIndex = Math.Clamp(pageIndex, 0, PageCount - 1);
         if (ShowPagination && nextPageIndex != CurrentPageIndex) {
             _currentPageIndex = nextPageIndex;
+            var uriUpdate = UpdateBrowserUriAsync();
             await PageIndexChanged.InvokeAsync(nextPageIndex);
             await RefreshDataAsync();
-            await UpdateBrowserUriAsync();
+            await uriUpdate;
         }
     }
 
@@ -883,16 +885,18 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         if (int.TryParse(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var pageSize) && pageSize > 0) {
             _currentPageSize = pageSize;
             _currentPageIndex = 0;
+            var uriUpdate = UpdateBrowserUriAsync();
             await PageSizeChanged.InvokeAsync(pageSize);
             await PageIndexChanged.InvokeAsync(0);
             await RefreshDataAsync();
-            await UpdateBrowserUriAsync();
+            await uriUpdate;
         }
     }
 
+    // Callers start this before raising PageIndexChanged and fetching, and await it afterwards. It records the URL before its first
+    // await, so a parent render during the callback or the fetch re-reads the page the grid is moving to instead of undoing the move.
     private async ValueTask UpdateBrowserUriAsync() {
         if (!_disposed && RendererInfo.IsInteractive) {
-            // Record the URL before awaiting the browser, so a parent render in between reads the page the grid is already showing.
             _currentUri = BuildPageHref(CurrentPageIndex);
             if (PushesHistoryEntries) {
                 // Another grid's replaceState may have written keys NavigationManager never saw, so rebuild on the address bar.

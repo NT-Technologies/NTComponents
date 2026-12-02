@@ -475,9 +475,52 @@ public class NTDataGridProviderRefresh_Tests : BunitContext {
         });
     }
 
+    [Fact]
+    public void BoundPageIndex_PagingForwardKeepsTheClickedPage() {
+        var calls = new List<NTDataGridItemsProviderRequest<GridItem>>();
+        var cut = Render<BoundPageIndexHost>(parameters => parameters.Add(host => host.Provider, TrackRequestsAsync(calls)));
+        cut.WaitForAssertion(() => calls.Should().HaveCount(1));
+
+        cut.Find(".pagination-next-page").Click();
+        cut.WaitForAssertion(() => cut.Find("tbody").TextContent.Should().Contain("Third"));
+        cut.Find(".pagination-next-page").Click();
+
+        cut.WaitForAssertion(() => {
+            cut.Find("tbody").TextContent.Should().Contain("Fifth");
+            cut.Instance.PageIndex.Should().Be(2);
+        });
+        calls.Select(call => call.StartIndex).Should().Equal(0, 2, 4);
+    }
+
+    [Fact]
+    public void BoundPageIndex_SortingFromALaterPageKeepsTheNewSortOnPageOne() {
+        var calls = new List<NTDataGridItemsProviderRequest<GridItem>>();
+        var cut = Render<BoundPageIndexHost>(parameters => parameters.Add(host => host.Provider, TrackRequestsAsync(calls)));
+        cut.WaitForAssertion(() => calls.Should().HaveCount(1));
+        cut.Find(".pagination-next-page").Click();
+        cut.WaitForAssertion(() => cut.Find("tbody").TextContent.Should().Contain("Third"));
+
+        cut.FindAll("thead button").Single(button => button.TextContent.Contains("Name", StringComparison.Ordinal)).Click();
+
+        cut.WaitForAssertion(() => {
+            cut.Find("tbody").TextContent.Should().Contain("First");
+            cut.Instance.PageIndex.Should().Be(0);
+        });
+        calls.Should().HaveCount(3);
+        calls[2].StartIndex.Should().Be(0);
+        calls[2].Sorts.Should().Equal(new NTSortDescriptor("Name", SortDirection.Descending));
+    }
+
     private static NTDataGridItemsProvider<GridItem> TrackRequests(List<NTDataGridItemsProviderRequest<GridItem>> calls) => request => {
         calls.Add(request);
         return ValueTask.FromResult(CreateResult(request));
+    };
+
+    // Yields before answering like a provider that awaits I/O, so a parent can render while the request is in flight.
+    private static NTDataGridItemsProvider<GridItem> TrackRequestsAsync(List<NTDataGridItemsProviderRequest<GridItem>> calls) => async request => {
+        calls.Add(request);
+        await Task.Yield();
+        return CreateResult(request);
     };
 
     private static ComponentParameterCollectionBuilder<NTDataGrid<GridItem>> AddPagedParameters(ComponentParameterCollectionBuilder<NTDataGrid<GridItem>> parameters, NTDataGridItemsProvider<GridItem> provider, bool pushHistoryEntries) => parameters
@@ -535,4 +578,23 @@ public class NTDataGridProviderRefresh_Tests : BunitContext {
     };
 
     private sealed record GridItem(int Id, string Name, int Amount);
+
+    // Binds PageIndex the way a page using @bind-PageIndex does, so the grid's PageIndexChanged re-renders the parent.
+    private sealed class BoundPageIndexHost : ComponentBase {
+        [Parameter]
+        public NTDataGridItemsProvider<GridItem> Provider { get; set; } = default!;
+
+        public int PageIndex { get; private set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder) {
+            builder.OpenComponent<NTDataGrid<GridItem>>(0);
+            builder.AddAttribute(1, nameof(NTDataGrid<GridItem>.ItemsProvider), Provider);
+            builder.AddAttribute(2, nameof(NTDataGrid<GridItem>.ShowPagination), true);
+            builder.AddAttribute(3, nameof(NTDataGrid<GridItem>.PageSize), 2);
+            builder.AddAttribute(4, nameof(NTDataGrid<GridItem>.PageIndex), PageIndex);
+            builder.AddAttribute(5, nameof(NTDataGrid<GridItem>.PageIndexChanged), EventCallback.Factory.Create<int>(this, value => PageIndex = value));
+            builder.AddAttribute(6, nameof(NTDataGrid<GridItem>.ChildContent), Columns);
+            builder.CloseComponent();
+        }
+    }
 }
