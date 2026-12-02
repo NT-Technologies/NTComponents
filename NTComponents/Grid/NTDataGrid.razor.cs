@@ -86,6 +86,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     private int _currentPageIndex;
     private int _currentPageSize;
     private int? _appliedPageSize;
+    private int? _appliedPageIndex;
     private int _totalItemCount;
     private int _virtualizeVersion;
     private NTVirtualize<TItem>? _virtualizer;
@@ -189,6 +190,10 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     public bool ShowPagination { get; set; }
 
     /// <summary>Gets or sets the current zero-based page index.</summary>
+    /// <remarks>
+    /// On the first render, a page in the URL wins over this value. After that, a change from the parent wins over the URL and is
+    /// written to it, while rendering the same value again leaves the user's paging alone.
+    /// </remarks>
     [Parameter]
     public int PageIndex { get; set; }
 
@@ -551,11 +556,20 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             _appliedPageSize = PageSize;
             _currentPageSize = StartingPageSize;
         }
+        // A parent that moves PageIndex to a page the grid isn't showing wins over the URL; binding echoes and unchanged values leave the user's paging alone.
+        var pageIndexChanged = ShowPagination && _appliedPageIndex is { } appliedPageIndex && appliedPageIndex != PageIndex && Math.Max(0, PageIndex) != CurrentPageIndex;
+        _appliedPageIndex = PageIndex;
         _currentPageIndex = Math.Max(0, PageIndex);
         ApplyQueryState();
+        var uriUpdate = ValueTask.CompletedTask;
+        if (pageIndexChanged) {
+            _currentPageIndex = Math.Max(0, PageIndex);
+            uriUpdate = UpdateBrowserUriAsync();
+        }
         if ((CaptureParametersChanged() || shownViewState != GetViewState()) && (Virtualize || _initialColumnConfigurationComplete && _columns.Count > 0 && !_refreshQueued)) {
             await ReloadAsync();
         }
+        await uriUpdate;
     }
 
     private RenderFragment ColumnBoundary => builder => {
@@ -897,11 +911,12 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     // await, so a parent render during the callback or the fetch re-reads the page the grid is moving to instead of undoing the move.
     private async ValueTask UpdateBrowserUriAsync() {
         if (!_disposed && RendererInfo.IsInteractive) {
-            _currentUri = BuildPageHref(CurrentPageIndex);
+            // Unclamped: before a fetch the page count can be stale, and a page past the end is corrected once the total is known.
+            _currentUri = BuildHref(CurrentPageIndex, _sorts);
             if (PushesHistoryEntries) {
                 // Another grid's replaceState may have written keys NavigationManager never saw, so rebuild on the address bar.
                 _currentUri = await _jsRuntime.InvokeAsync<string>("NTComponents.getCurrentLocation");
-                _currentUri = BuildPageHref(CurrentPageIndex);
+                _currentUri = BuildHref(CurrentPageIndex, _sorts);
                 if (!_disposed) {
                     _navManager.NavigateTo(_currentUri);
                 }
