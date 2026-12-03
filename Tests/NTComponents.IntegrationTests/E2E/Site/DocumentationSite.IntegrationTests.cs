@@ -98,6 +98,7 @@ public sealed class DocumentationSite_IntegrationTests : IAsyncLifetime {
         _context = await _browser.NewContextAsync(new BrowserNewContextOptions {
             ExtraHTTPHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Accept-Encoding"] = "identity" }
         });
+        await PlaywrightFixture.StubGoogleFontsAsync(_context);
         _page = await _context.NewPageAsync();
         _page.Console += (_, message) => {
             if (string.Equals(message.Type, "error", StringComparison.Ordinal)) {
@@ -188,6 +189,9 @@ public sealed class DocumentationSite_IntegrationTests : IAsyncLifetime {
             }
 
             await WaitForRenderAsync(_page);
+            if (!await TryWaitForChartCanvasesAsync(_page)) {
+                failures.Add($"{route}: a chart canvas never started.");
+            }
             var failedExamples = await _page.Locator(".docs-example-failure").AllInnerTextsAsync();
             if (failedExamples.Count > 0) {
                 failures.Add($"{route}: failing examples: {string.Join(" | ", failedExamples)}");
@@ -769,6 +773,8 @@ public sealed class DocumentationSite_IntegrationTests : IAsyncLifetime {
 
         await page.ReloadAsync();
         example = Example("DataGridQueryStateExample");
+        // A reload of this page can take longer than an assertion timeout on a busy machine.
+        await example.Locator("select[name='Status']").WaitForAsync();
         await Assertions.Expect(example.Locator("select[name='Status']")).ToHaveValueAsync("Closed");
         await Assertions.Expect(example.Locator("tbody tr.nt-data-grid-row").First).ToContainTextAsync("1030");
         _browserDiagnostics.Should().BeEmpty();
@@ -855,7 +861,8 @@ public sealed class DocumentationSite_IntegrationTests : IAsyncLifetime {
         // The Track buttons enable once the demo is interactive.
         await Assertions.Expect(example.GetByRole(AriaRole.Button, new() { Name = "Track" }).First).ToBeEnabledAsync();
         var overflow = await example.Locator(".nt-data-grid-scroll").EvaluateAsync<double>("strip => strip.scrollWidth - strip.clientWidth");
-        overflow.Should().BeGreaterThan(150, "the demo's table must be wider than its grid for a drag to scroll it");
+        // The drags move 150px and expect more than 75px of scroll; the overflow varies a few pixels with font fallback and scrollbars.
+        overflow.Should().BeGreaterThan(100, "the demo's table must be wider than its grid for a drag to scroll it");
         return example;
     }
 
@@ -1195,6 +1202,20 @@ public sealed class DocumentationSite_IntegrationTests : IAsyncLifetime {
     private static string RemoveGenericArity(string name) {
         var arityIndex = name.IndexOf('`');
         return arityIndex < 0 ? name : name[..arityIndex];
+    }
+
+    // SkiaSharp logs an error when its canvas leaves the page before it starts, so the next route waits for every chart on this one.
+    private static async Task<bool> TryWaitForChartCanvasesAsync(IPage page) {
+        try {
+            await page.WaitForFunctionAsync(
+                "() => [...document.querySelectorAll('.nt-chart-canvas-host canvas')].every(canvas => canvas.SKHtmlCanvas && canvas.SizeWatcher)",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 15_000 });
+            return true;
+        }
+        catch (TimeoutException) {
+            return false;
+        }
     }
 
     private static Task WaitForRenderAsync(IPage page) => page.EvaluateAsync(

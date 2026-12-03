@@ -468,7 +468,8 @@ public class NTNavigationRail_IntegrationTests : IAsyncLifetime {
 
     [Fact]
     public async Task Rail_ExpandedMaxWidthAboveMaterialMaximum_FitsLabelBeyond360() {
-        await NavigateToRailTestPageAsync(extraLabel: "Consolidated quarterly revenue forecasting", maxWidth: "30rem");
+        // Long enough to pass 360px with or without web fonts, and short enough to fit 480px on one line.
+        await NavigateToRailTestPageAsync(extraLabel: "Consolidated quarterly revenue forecasting review", maxWidth: "30rem");
 
         var width = await ExpandAndGetSettledRailWidthAsync();
         var labelFits = await GetRail().GetByTestId("nav-rail-extra-item").EvaluateAsync<bool>(
@@ -564,14 +565,18 @@ public class NTNavigationRail_IntegrationTests : IAsyncLifetime {
 
         var primaryRail = GetPrimaryLiveTestRail();
         var buttonsGroup = primaryRail.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Buttons", Exact = true });
+        var gridsGroup = primaryRail.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Grids", Exact = true });
 
-        (await buttonsGroup.GetAttributeAsync("aria-expanded")).Should().Be("true");
+        // The URL changes before the rail renders the new route. Once it does, it opens the group holding the current page and,
+        // limited to one open group, closes Buttons.
+        await Assertions.Expect(gridsGroup).ToHaveAttributeAsync("aria-expanded", "true");
+        await Assertions.Expect(buttonsGroup).ToHaveAttributeAsync("aria-expanded", "false");
 
         await buttonsGroup.ClickAsync();
-        (await buttonsGroup.GetAttributeAsync("aria-expanded")).Should().Be("false");
+        await Assertions.Expect(buttonsGroup).ToHaveAttributeAsync("aria-expanded", "true");
 
         await buttonsGroup.ClickAsync();
-        (await buttonsGroup.GetAttributeAsync("aria-expanded")).Should().Be("true");
+        await Assertions.Expect(buttonsGroup).ToHaveAttributeAsync("aria-expanded", "false");
 
         var collapseButton = primaryRail.GetByRole(AriaRole.Button, new LocatorGetByRoleOptions { Name = "Collapse navigation rail", Exact = true });
         await collapseButton.ClickAsync();

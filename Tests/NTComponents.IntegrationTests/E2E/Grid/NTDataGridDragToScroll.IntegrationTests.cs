@@ -130,7 +130,8 @@ public class NTDataGridDragToScroll_IntegrationTests : IAsyncLifetime {
 
     private static ILocator OrderHeader(IPage page) => page.GetByRole(AriaRole.Link, new() { Name = "Order", Exact = true });
 
-    private async Task<IPage> OpenStaticGridAsync(int width = 390, bool expectOverflow = true) {
+    // At 360px the table overflows its grid by well over a drag with or without web fonts, so text metrics do not decide the setup.
+    private async Task<IPage> OpenStaticGridAsync(int width = 360, bool expectOverflow = true) {
         var page = _fixture.Page;
         await page.SetViewportSizeAsync(width, 844);
         await page.GotoAsync($"{_fixture.ServerAddress}/static-paginated-grid");
@@ -148,7 +149,7 @@ public class NTDataGridDragToScroll_IntegrationTests : IAsyncLifetime {
     }
 
     // Browsers without scroll-driven animations, such as Firefox, skip the fades by design.
-    private async Task<IPage> OpenFadingGridAsync(int width = 390, bool expectOverflow = true) {
+    private async Task<IPage> OpenFadingGridAsync(int width = 360, bool expectOverflow = true) {
         var page = await OpenStaticGridAsync(width, expectOverflow);
         Assert.SkipUnless(await page.EvaluateAsync<bool>("() => CSS.supports('animation-timeline: scroll()')"), "This browser has no scroll-driven animations, so the grid does not fade its edges.");
         return page;
