@@ -315,8 +315,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
 
         await ClickToolbarButtonAsync(new(command));
 
-        await WaitForHiddenValueAsync(ServerEditorTestId, expectedValue);
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be(expectedValue);
+        await WaitForHiddenValueAsync(ServerEditorTestId, expectedValue, exact: true);
     }
 
     [Fact]
@@ -332,8 +331,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await _page.Keyboard.TypeAsync("line2");
         await ClickToolbarButtonAsync(new("codeBlock"));
 
-        await WaitForHiddenValueAsync(ServerEditorTestId, "<p>code</p><p>line2</p>");
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be("<p>code</p><p>line2</p>");
+        await WaitForHiddenValueAsync(ServerEditorTestId, "<p>code</p><p>line2</p>", exact: true);
     }
 
     [Fact]
@@ -362,8 +360,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await _page.Keyboard.PressAsync("Backspace");
         await _page.Keyboard.TypeAsync("X");
 
-        await WaitForHiddenValueAsync(ServerEditorTestId, "<p>abXcd</p>");
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be("<p>abXcd</p>");
+        await WaitForHiddenValueAsync(ServerEditorTestId, "<p>abXcd</p>", exact: true);
     }
 
     [Fact]
@@ -449,8 +446,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await EditorRoot(ServerEditorTestId).Locator("[data-role='link-url']").FillAsync(string.Empty);
         await EditorRoot(ServerEditorTestId).Locator("[data-role='link-apply']").ClickAsync();
 
-        await WaitForHiddenValueAsync(ServerEditorTestId, "<p>link</p>");
-        (await EditorRoot(ServerEditorTestId).Locator(".nt-rich-text-editor-hidden-input").EvaluateAsync<string>("element => element.value")).Should().Be("<p>link</p>");
+        await WaitForHiddenValueAsync(ServerEditorTestId, "<p>link</p>", exact: true);
     }
 
     [Fact]
@@ -1142,19 +1138,19 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
         await panel.WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Hidden, Timeout = 5000 });
     }
 
-    private async Task WaitForHiddenValueAsync(string testId, string expectedValue) {
+    private async Task WaitForHiddenValueAsync(string testId, string expectedValue, bool exact = false) {
         ArgumentNullException.ThrowIfNull(_page);
 
         try {
             await _page.WaitForFunctionAsync(
                 """
-                ([testId, expectedValue]) => {
+                ([testId, expectedValue, exact]) => {
                     const section = document.querySelector(`[data-testid="${testId}"]`);
                     const value = section?.querySelector('.nt-rich-text-editor-hidden-input')?.value ?? '';
-                    return value.includes(expectedValue);
+                    return exact ? value === expectedValue : value.includes(expectedValue);
                 }
                 """,
-                new[] { testId, expectedValue },
+                new object[] { testId, expectedValue, exact },
                 new PageWaitForFunctionOptions { Timeout = 5000 });
         }
         catch (TimeoutException ex) {

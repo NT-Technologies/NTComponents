@@ -15,7 +15,7 @@
 
 <button type="button" @onclick="ShowFetchCount">Show fetch count</button>
 <button type="button" @onclick="RefreshAsync">Refresh grid</button>
-<output aria-label="Provider fetch count">@_displayedFetchCount</output>
+<output aria-label="Provider fetch count" data-interactive="@RendererInfo.IsInteractive">@_displayedFetchCount</output>
 
 @code {
     private static readonly ConcurrentDictionary<string, int> _fetchCounts = new();
