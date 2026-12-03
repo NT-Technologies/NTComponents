@@ -1,0 +1,43 @@
+<NTInputText Label="Search customers"
+             @bind-Value="_search"
+             @bind-Value:after="SearchAsync"
+             SupportingText="Try Ada, then a page past the first." />
+
+<NTDataGrid @ref="_grid"
+            TItem="Order"
+            ItemsProvider="LoadOrdersAsync"
+            Caption="Orders filtered by customer"
+            ShowPagination="true"
+            PageSize="5"
+            QueryParameterPrefix="docs-search"
+            class="docs-fill">
+    <NTPropertyColumn TItem="Order"
+                      TValue="int"
+                      Title="Order"
+                      Property="order => order.Id" />
+    <NTPropertyColumn TItem="Order"
+                      TValue="string"
+                      Title="Customer"
+                      Property="order => order.Customer" />
+</NTDataGrid>
+
+@code {
+    private static readonly string[] Customers = ["Ada", "Grace", "Linus", "Margaret", "Dennis"];
+    private static readonly Order[] AllOrders = Enumerable.Range(1, 40)
+        .Select(index => new Order(1000 + index, Customers[index % Customers.Length]))
+        .ToArray();
+
+    private NTDataGrid<Order>? _grid;
+    private string? _search;
+
+    // A new search starts on the first page; without the reset, the grid would ask for the page it was on.
+    private Task SearchAsync() => _grid!.RefreshDataGridAsync(resetToFirstPage: true);
+
+    private async ValueTask<NTItemsProviderResult<Order>> LoadOrdersAsync(NTDataGridItemsProviderRequest<Order> request) {
+        await Task.Delay(100, request.CancellationToken);
+        var matches = AllOrders.Where(order => string.IsNullOrWhiteSpace(_search) || order.Customer.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        return new NTItemsProviderResult<Order>(matches.Skip(request.StartIndex).Take(request.Count ?? matches.Length).ToArray(), matches.Length);
+    }
+
+    private sealed record Order(int Id, string Customer);
+}

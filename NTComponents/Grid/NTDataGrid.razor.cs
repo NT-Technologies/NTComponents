@@ -86,6 +86,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     private int _currentPageIndex;
     private int _currentPageSize;
     private int? _appliedPageSize;
+    private int? _appliedPageIndex;
     private int _totalItemCount;
     private int _virtualizeVersion;
     private NTVirtualize<TItem>? _virtualizer;
@@ -189,6 +190,10 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     public bool ShowPagination { get; set; }
 
     /// <summary>Gets or sets the current zero-based page index.</summary>
+    /// <remarks>
+    /// On the first render, a page in the URL wins over this value. After that, a change from the parent wins over the URL and is
+    /// written to it, while rendering the same value again leaves the user's paging alone.
+    /// </remarks>
     [Parameter]
     public int PageIndex { get; set; }
 
@@ -425,18 +430,34 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     private string? ScrollStyle => Virtualize && !FullHeight ? $"max-height: {Math.Max(1, VirtualizationInitialItemCount) * ResolvedVirtualizationItemSize}px;" : null;
 
     /// <summary>Refreshes the data grid by re-resolving the current data source and updating the rendered rows.</summary>
-    public Task RefreshDataGridAsync(CancellationToken cancellationToken = default) => _disposed ? Task.CompletedTask : InvokeAsync(async () => {
+    public Task RefreshDataGridAsync(CancellationToken cancellationToken = default) => RefreshDataGridAsync(false, cancellationToken);
+
+    /// <summary>Refreshes the data grid and, when <paramref name="resetToFirstPage" /> is <see langword="true" />, first moves a paginated grid to its first page.</summary>
+    /// <remarks>
+    /// Pass <see langword="true" /> when a filter outside the grid changes, so the new results start on the first page with one
+    /// provider request. The grid raises <see cref="PageIndexChanged" /> and updates the URL when the page changes.
+    /// </remarks>
+    public Task RefreshDataGridAsync(bool resetToFirstPage, CancellationToken cancellationToken = default) => _disposed ? Task.CompletedTask : InvokeAsync(async () => {
         if (_disposed) {
             return;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        var uriUpdate = ValueTask.CompletedTask;
+        if (resetToFirstPage && ShowPagination && CurrentPageIndex > 0) {
+            _currentPageIndex = 0;
+            uriUpdate = UpdateBrowserUriAsync();
+            await PageIndexChanged.InvokeAsync(0);
+        }
+
         if (!Virtualize) {
             await RefreshDataAsync(cancellationToken);
         }
         else if (_virtualizer is not null) {
             await _virtualizer.RefreshDataAsync(cancellationToken);
         }
+
+        await uriUpdate;
 
         if (!_disposed) {
             StateHasChanged();
@@ -551,11 +572,20 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             _appliedPageSize = PageSize;
             _currentPageSize = StartingPageSize;
         }
+        // A parent that moves PageIndex to a page the grid isn't showing wins over the URL; binding echoes and unchanged values leave the user's paging alone.
+        var pageIndexChanged = ShowPagination && _appliedPageIndex is { } appliedPageIndex && appliedPageIndex != PageIndex && Math.Max(0, PageIndex) != CurrentPageIndex;
+        _appliedPageIndex = PageIndex;
         _currentPageIndex = Math.Max(0, PageIndex);
         ApplyQueryState();
+        var uriUpdate = ValueTask.CompletedTask;
+        if (pageIndexChanged) {
+            _currentPageIndex = Math.Max(0, PageIndex);
+            uriUpdate = UpdateBrowserUriAsync();
+        }
         if ((CaptureParametersChanged() || shownViewState != GetViewState()) && (Virtualize || _initialColumnConfigurationComplete && _columns.Count > 0 && !_refreshQueued)) {
             await ReloadAsync();
         }
+        await uriUpdate;
     }
 
     private RenderFragment ColumnBoundary => builder => {
@@ -676,6 +706,10 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             await SetTotalItemCountAsync(result.TotalItemCount);
             _restoredProviderResult = restored;
             _hasLoadedProviderResult = true;
+            // A smaller total, such as after a filter or delete, can leave the grid past its last page, so move to the last page that exists.
+            if (CurrentPageIndex >= PageCount) {
+                await GoToPageAsync(PageCount - 1);
+            }
         }
         catch (OperationCanceledException) when (!_disposed && !ReferenceEquals(_refreshCancellation, refreshCancellation)) {
             // A newer refresh owns the rendered state.
@@ -838,6 +872,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         if (column.CanSort) {
             SetSorts(GetNextSorts(column));
             _currentPageIndex = 0;
+            var uriUpdate = UpdateBrowserUriAsync();
             await PageIndexChanged.InvokeAsync(0);
             if (Virtualize) {
                 _virtualizeVersion++;
@@ -847,7 +882,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
                 await RefreshDataAsync();
             }
 
-            await UpdateBrowserUriAsync();
+            await uriUpdate;
         }
     }
 
@@ -855,9 +890,10 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         var nextPageIndex = Math.Clamp(pageIndex, 0, PageCount - 1);
         if (ShowPagination && nextPageIndex != CurrentPageIndex) {
             _currentPageIndex = nextPageIndex;
+            var uriUpdate = UpdateBrowserUriAsync();
             await PageIndexChanged.InvokeAsync(nextPageIndex);
             await RefreshDataAsync();
-            await UpdateBrowserUriAsync();
+            await uriUpdate;
         }
     }
 
@@ -879,21 +915,24 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         if (int.TryParse(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var pageSize) && pageSize > 0) {
             _currentPageSize = pageSize;
             _currentPageIndex = 0;
+            var uriUpdate = UpdateBrowserUriAsync();
             await PageSizeChanged.InvokeAsync(pageSize);
             await PageIndexChanged.InvokeAsync(0);
             await RefreshDataAsync();
-            await UpdateBrowserUriAsync();
+            await uriUpdate;
         }
     }
 
+    // Callers start this before raising PageIndexChanged and fetching, and await it afterwards. It records the URL before its first
+    // await, so a parent render during the callback or the fetch re-reads the page the grid is moving to instead of undoing the move.
     private async ValueTask UpdateBrowserUriAsync() {
         if (!_disposed && RendererInfo.IsInteractive) {
-            // Record the URL before awaiting the browser, so a parent render in between reads the page the grid is already showing.
-            _currentUri = BuildPageHref(CurrentPageIndex);
+            // Unclamped: before a fetch the page count can be stale, and a page past the end is corrected once the total is known.
+            _currentUri = BuildHref(CurrentPageIndex, _sorts);
             if (PushesHistoryEntries) {
                 // Another grid's replaceState may have written keys NavigationManager never saw, so rebuild on the address bar.
                 _currentUri = await _jsRuntime.InvokeAsync<string>("NTComponents.getCurrentLocation");
-                _currentUri = BuildPageHref(CurrentPageIndex);
+                _currentUri = BuildHref(CurrentPageIndex, _sorts);
                 if (!_disposed) {
                     _navManager.NavigateTo(_currentUri);
                 }
