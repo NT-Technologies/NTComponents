@@ -42,8 +42,19 @@ public class PlaywrightFixture(BrowserNewContextOptions? _contextOptions = null)
         Context = await _resources.Browser.NewContextAsync(_contextOptions);
         // The test host has no dotnet-watch provider for the SDK's Debug-build initializer.
         await Context.RouteAsync("**/_framework/dotnet-browser-tools/hot-reload-settings.json", route => route.FulfillAsync(new() { ContentType = "application/json", Body = "{\"hotReload\":false}" }));
+        await StubGoogleFontsAsync(Context);
         Page = await Context.NewPageAsync();
     }
+
+    /// <summary>
+    ///     Answers Google Fonts stylesheet requests with an empty stylesheet so pages lay out with fallback fonts.
+    /// </summary>
+    /// <remarks>
+    ///     Real fonts arrive from the internet whenever the network allows: a late Roboto swap rewraps text after a test has measured it,
+    ///     and a slow download holds off <see cref="LoadState.NetworkIdle" />. The page still requests the stylesheets, so tests can
+    ///     assert on those requests and links.
+    /// </remarks>
+    public static Task StubGoogleFontsAsync(IBrowserContext context) => context.RouteAsync("https://fonts.googleapis.com/**", route => route.FulfillAsync(new() { ContentType = "text/css", Body = string.Empty }));
 
     private static async Task<SharedPlaywrightResources> CreateSharedResourcesAsync() {
         var factory = new NTWebAppFactory();
