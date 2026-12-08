@@ -83,6 +83,11 @@ export function init(dotNetRef: Maybe<DotNetVirtualizeRef>, topSpacer: HTMLEleme
     const dotNetRefKey = getDotNetRefKey(activeDotNetRef);
     const existingState = observersByDotNetRef.get(dotNetRefKey)?.state;
     dispose(activeDotNetRef);
+    // Blazor passes null for an element reference that already left the DOM (for example after enhanced navigation).
+    if (topSpacer == null || bottomSpacer == null) {
+        return;
+    }
+
     if (!topSpacer.isConnected || !bottomSpacer.isConnected) {
         return;
     }
