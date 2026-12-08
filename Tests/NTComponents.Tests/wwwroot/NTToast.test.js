@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { addToast, clearToasts, clearToastsFromBlazor, closeToast, closeToastFromBlazor, onDispose, onLoad, queueToast, queueToastFromBlazor } from '../../../NTComponents/Toast/NTToast.razor.js';
+import { addToast, clearToasts, clearToastsFromBlazor, closeToast, closeToastFromBlazor, onDispose, onLoad, onUpdate, queueToast, queueToastFromBlazor } from '../../../NTComponents/Toast/NTToast.razor.js';
 
 describe('NTToast module', () => {
    let consoleErrorSpy;
@@ -33,6 +33,117 @@ describe('NTToast module', () => {
       onLoad(pageScript);
       return host;
    }
+
+   // Mirrors an interactive render taking over prerendered markup: Blazor removes the prerendered host and page script,
+   // inserts new ones (whose page script runs onUpdate right away), and the old page script is disposed a task later.
+   function replaceHostWithInteractiveRender(prerenderedHost) {
+      const prerenderedScript = prerenderedHost.nextElementSibling;
+      prerenderedHost.remove();
+      prerenderedScript.remove();
+      const interactiveHost = createHost();
+      const interactiveScript = document.createElement('nt-page-script');
+      interactiveHost.after(interactiveScript);
+      onUpdate(interactiveScript);
+      onDispose(prerenderedScript);
+      return interactiveHost;
+   }
+
+   test('interactive host taking over a prerendered host keeps its open toasts', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      queueToast({ title: 'Anti-bot check required', id: 'contact-error', variant: 'error', timeout: 0 });
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      jest.advanceTimersByTime(10000);
+
+      expect(interactiveHost.querySelector('#contact-error .nt-toast-title').textContent).toBe('Anti-bot check required');
+   });
+
+   test('interactive host taking over a prerendered host keeps queued toasts in order', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      for (let index = 0; index < 7; index++) {
+         queueToast({ title: `Toast ${index}`, timeout: 0 });
+      }
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      closeToast(undefined, interactiveHost);
+      jest.advanceTimersByTime(150);
+
+      expect([...interactiveHost.querySelectorAll('.nt-toast-title')].map(title => title.textContent)).toEqual(['Toast 0', 'Toast 1', 'Toast 2', 'Toast 3', 'Toast 5']);
+   });
+
+   test('handed-off toast keeps its remaining timeout', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      queueToast({ title: 'Timed', id: 'timed', timeout: 4 });
+      jest.advanceTimersByTime(1000);
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+
+      expect(interactiveHost.querySelector('#timed .nt-toast-progress').style.animationDelay).toBe('-1s');
+      jest.advanceTimersByTime(2999);
+      expect(interactiveHost.querySelector('#timed')).not.toBeNull();
+      jest.advanceTimersByTime(1 + 150);
+      expect(interactiveHost.querySelector('#timed')).toBeNull();
+   });
+
+   test('handed-off toast waiting behind a full new host gets its full timeout when shown', () => {
+      const replacedHost = loadHostFromPageScript();
+      queueToast({ title: 'Timed', id: 'timed', timeout: 4 });
+      const takeoverHost = loadHostFromPageScript();
+      for (let index = 0; index < 5; index++) {
+         queueToast({ title: `Busy ${index}`, id: `busy-${index}`, host: takeoverHost, timeout: 0 });
+      }
+      jest.advanceTimersByTime(3000);
+
+      replacedHost.remove();
+      onUpdate(takeoverHost.nextElementSibling);
+      jest.advanceTimersByTime(5000);
+      closeToast('busy-0');
+      jest.advanceTimersByTime(150 + 3000);
+
+      expect(takeoverHost.querySelector('#timed .nt-toast-title').textContent).toBe('Timed');
+   });
+
+   test('handed-off toast is not reported closed and still closes from its close button', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      const dotNetReference = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
+      addToast({ title: 'Kept', id: 'kept', dotNetCloseMethod: 'NotifyClosedFromJavaScript', dotNetReference, timeout: 0 });
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      expect(dotNetReference.invokeMethodAsync).not.toHaveBeenCalled();
+
+      interactiveHost.querySelector('#kept .nt-toast-close').click();
+      jest.advanceTimersByTime(150);
+
+      expect(interactiveHost.querySelector('#kept')).toBeNull();
+      expect(dotNetReference.invokeMethodAsync).toHaveBeenCalledWith('NotifyClosedFromJavaScript', 'kept');
+   });
+
+   test('toast that was closing when its host was replaced stays closed', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      const dotNetReference = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
+      addToast({ title: 'Closing', id: 'closing', dotNetCloseMethod: 'NotifyClosedFromJavaScript', dotNetReference, timeout: 0 });
+      closeToast('closing');
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+
+      expect(interactiveHost.querySelector('#closing')).toBeNull();
+      expect(dotNetReference.invokeMethodAsync).toHaveBeenCalledWith('NotifyClosedFromJavaScript', 'closing');
+   });
+
+   test('disposing a removed host with no host taking over closes its toasts', () => {
+      const host = loadHostFromPageScript();
+      const pageScript = host.nextElementSibling;
+      const dotNetReference = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
+      addToast({ title: 'Gone', id: 'gone', dotNetCloseMethod: 'NotifyClosedFromJavaScript', dotNetReference, timeout: 0 });
+
+      host.remove();
+      pageScript.remove();
+      onDispose(pageScript);
+      const laterHost = loadHostFromPageScript();
+
+      expect(laterHost.querySelector('#gone')).toBeNull();
+      expect(dotNetReference.invokeMethodAsync).toHaveBeenCalledWith('NotifyClosedFromJavaScript', 'gone');
+   });
 
    test('onLoad registers the host and exposes the static bridge', () => {
       const host = loadHostFromPageScript();

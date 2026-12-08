@@ -38,6 +38,7 @@ interface SnackbarRecord {
     isActionInProgress: boolean;
     message: string;
     showClose: boolean;
+    shownAtMilliseconds: number | null;
     textColor: string | null;
     timeout: number;
 }
@@ -180,6 +181,7 @@ function normalizeSnackbar(messageOrOptions: SnackbarInput, options?: Partial<Sn
         isActionInProgress: false,
         message: source.message,
         showClose: source.showClose ?? hasAction,
+        shownAtMilliseconds: null,
         textColor: source.textColor ?? defaultTextColor,
         timeout
     };
@@ -369,6 +371,11 @@ function findSnackbarById(id: string): SnackbarRecord | null {
     return null;
 }
 
+function setSnackbarActionInProgress(snackbar: SnackbarRecord, isActionInProgress: boolean): void {
+    snackbar.isActionInProgress = isActionInProgress;
+    document.getElementById(snackbar.id)?.querySelectorAll<HTMLButtonElement>('.nt-snackbar-action').forEach(button => button.disabled = isActionInProgress);
+}
+
 function createSnackbarElement(host: NTSnackbarHostElement, state: NTSnackbarHostState, snackbar: SnackbarRecord): HTMLElement {
     const stackItem = document.createElement('div');
     stackItem.className = 'nt-snackbar-stack-item nt-snackbar-front nt-snackbar-stack-depth-0';
@@ -390,41 +397,31 @@ function createSnackbarElement(host: NTSnackbarHostElement, state: NTSnackbarHos
     if (snackbar.actions.length > 0 || snackbar.showClose) {
         const actions = document.createElement('div');
         actions.className = 'nt-snackbar-actions';
-        const actionButtons: HTMLButtonElement[] = [];
 
         for (const snackbarAction of snackbar.actions) {
             const action = document.createElement('button');
             action.className = 'nt-snackbar-action nt-interactable';
             action.type = 'button';
             action.textContent = snackbarAction.label;
-            actionButtons.push(action);
+            action.disabled = snackbar.isActionInProgress;
+            // The snackbar can move to another host while its action runs, so completion looks it up by id instead of using this host.
             action.addEventListener('click', () => {
                 if (snackbar.isActionInProgress) {
                     return;
                 }
 
-                snackbar.isActionInProgress = true;
-                for (const actionButton of actionButtons) {
-                    actionButton.disabled = true;
-                }
-
+                setSnackbarActionInProgress(snackbar, true);
                 void invokeSnackbarAction(snackbar, snackbarAction)
                     .then(shouldClose => {
                         if (shouldClose) {
-                            closeActiveSnackbar(host, state);
+                            closeSnackbarCore(snackbar.id);
                             return;
                         }
 
-                        snackbar.isActionInProgress = false;
-                        for (const actionButton of actionButtons) {
-                            actionButton.disabled = false;
-                        }
+                        setSnackbarActionInProgress(snackbar, false);
                     })
                     .catch(error => {
-                        snackbar.isActionInProgress = false;
-                        for (const actionButton of actionButtons) {
-                            actionButton.disabled = false;
-                        }
+                        setSnackbarActionInProgress(snackbar, false);
                         reportSnackbarError('Snackbar action failed.', error);
                     });
             });
@@ -465,7 +462,8 @@ function tryShowNext(host: NTSnackbarHostElement): void {
     host.appendChild(element);
 
     if (snackbar.timeout > 0) {
-        state.closeTimeout = window.setTimeout(() => closeActiveSnackbar(host, state), snackbar.timeout * 1000);
+        snackbar.shownAtMilliseconds ??= Date.now();
+        state.closeTimeout = window.setTimeout(() => closeActiveSnackbar(host, state), snackbar.timeout * 1000 - (Date.now() - snackbar.shownAtMilliseconds));
     }
 
     if (hasOpenDialog()) {
@@ -589,6 +587,12 @@ function initializeHost(host: NTSnackbarHostElement): void {
     syncSnackbarHostForegroundContainer(host);
     showSnackbarHostPopover(host);
     defaultHost = host;
+    // An interactive render replaces prerendered markup with a new host before the old page script is disposed.
+    for (const replacedHost of registeredHosts) {
+        if (!replacedHost.isConnected) {
+            disposeHost(replacedHost, host);
+        }
+    }
     flushPendingSnackbars(host);
 }
 
@@ -752,7 +756,7 @@ function hideSnackbarHostPopover(host: NTSnackbarHostElement): void {
     }
 }
 
-function disposeHost(host: NTSnackbarHostElement): void {
+function disposeHost(host: NTSnackbarHostElement, successor: NTSnackbarHostElement | null = null): void {
     const state = hostStates.get(host);
     if (!state) {
         return;
@@ -768,10 +772,11 @@ function disposeHost(host: NTSnackbarHostElement): void {
         state.closeAnimationTimeout = null;
     }
 
-    const closedSnackbars = [
+    const snackbars = [
         ...(state.activeSnackbar ? [state.activeSnackbar] : []),
         ...state.queue
     ];
+    const closingSnackbar = state.isClosing ? state.activeSnackbar : null;
     state.queue.length = 0;
     state.activeElement?.remove();
     restoreSnackbarHostPlacement(host);
@@ -780,10 +785,21 @@ function disposeHost(host: NTSnackbarHostElement): void {
     hostStates.delete(host);
     registeredHosts.delete(host);
     releaseDialogLayerObserver();
-    notifySnackbarsClosed(closedSnackbars);
+    notifySnackbarsClosed(successor ? snackbars.filter(snackbar => snackbar === closingSnackbar) : snackbars);
 
     if (defaultHost === host) {
         defaultHost = null;
+    }
+
+    if (successor) {
+        const successorState = getOrCreateState(successor);
+        successorState.queue.push(...snackbars.filter(snackbar => snackbar !== closingSnackbar));
+        trimQueuedSnackbars(successorState.queue);
+        tryShowNext(successor);
+        // A snackbar still waiting for its turn starts a full timeout when it is shown again.
+        for (const snackbar of successorState.queue) {
+            snackbar.shownAtMilliseconds = null;
+        }
     }
 }
 

@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { addSnackbar, clearSnackbars, closeSnackbar, closeSnackbarFromBlazor, onDispose, onLoad, queueSnackbar, queueSnackbarFromBlazor } from '../../../NTComponents/Snackbar/NTSnackbar.razor.js';
+import { addSnackbar, clearSnackbars, closeSnackbar, closeSnackbarFromBlazor, onDispose, onLoad, onUpdate, queueSnackbar, queueSnackbarFromBlazor } from '../../../NTComponents/Snackbar/NTSnackbar.razor.js';
 
 describe('NTSnackbar module', () => {
    let consoleErrorSpy;
@@ -33,6 +33,150 @@ describe('NTSnackbar module', () => {
       onLoad(pageScript);
       return host;
    }
+
+   // Mirrors an interactive render taking over prerendered markup: Blazor removes the prerendered host and page script,
+   // inserts new ones (whose page script runs onUpdate right away), and the old page script is disposed a task later.
+   function replaceHostWithInteractiveRender(prerenderedHost) {
+      const prerenderedScript = prerenderedHost.nextElementSibling;
+      prerenderedHost.remove();
+      prerenderedScript.remove();
+      const interactiveHost = createHost();
+      const interactiveScript = document.createElement('nt-page-script');
+      interactiveHost.after(interactiveScript);
+      onUpdate(interactiveScript);
+      onDispose(prerenderedScript);
+      return interactiveHost;
+   }
+
+   test('interactive host taking over a prerendered host keeps the active and queued snackbars', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      queueSnackbar({ message: 'First', id: 'first', timeout: 0 });
+      queueSnackbar({ message: 'Second', id: 'second', timeout: 0 });
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      expect(interactiveHost.querySelector('#first .nt-snackbar-message').textContent).toBe('First');
+
+      closeSnackbar(undefined, interactiveHost);
+      jest.advanceTimersByTime(200);
+
+      expect(interactiveHost.querySelector('#second .nt-snackbar-message').textContent).toBe('Second');
+   });
+
+   test('handed-off snackbar keeps its remaining timeout', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      queueSnackbar({ message: 'Timed', id: 'timed', timeout: 4 });
+      jest.advanceTimersByTime(1000);
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+
+      jest.advanceTimersByTime(2999);
+      expect(interactiveHost.querySelector('#timed')).not.toBeNull();
+      jest.advanceTimersByTime(1 + 200);
+      expect(interactiveHost.querySelector('#timed')).toBeNull();
+   });
+
+   test('handed-off snackbar is not reported closed and still closes from its close button', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      const dotNetReference = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
+      addSnackbar({ message: 'Kept', id: 'kept', dotNetCloseMethod: 'NotifyClosedFromJavaScript', dotNetReference, showClose: true, timeout: 0 });
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      expect(dotNetReference.invokeMethodAsync).not.toHaveBeenCalled();
+
+      interactiveHost.querySelector('#kept').parentElement.querySelector('.nt-snackbar-close').click();
+      jest.advanceTimersByTime(200);
+
+      expect(interactiveHost.querySelector('#kept')).toBeNull();
+      expect(dotNetReference.invokeMethodAsync).toHaveBeenCalledWith('NotifyClosedFromJavaScript', 'kept');
+   });
+
+   test('snackbar that was closing when its host was replaced stays closed', () => {
+      const prerenderedHost = loadHostFromPageScript();
+      const dotNetReference = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
+      addSnackbar({ message: 'Closing', id: 'closing', dotNetCloseMethod: 'NotifyClosedFromJavaScript', dotNetReference, timeout: 0 });
+      addSnackbar({ message: 'Next', id: 'next', timeout: 0 });
+      closeSnackbar('closing');
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+
+      expect(interactiveHost.querySelector('#closing')).toBeNull();
+      expect(interactiveHost.querySelector('#next .nt-snackbar-message').textContent).toBe('Next');
+      expect(dotNetReference.invokeMethodAsync).toHaveBeenCalledWith('NotifyClosedFromJavaScript', 'closing');
+   });
+
+   test('handed-off snackbar waiting behind the new host active snackbar gets its full timeout when shown', () => {
+      const replacedHost = loadHostFromPageScript();
+      queueSnackbar({ message: 'Timed', id: 'timed', timeout: 4 });
+      const takeoverHost = loadHostFromPageScript();
+      queueSnackbar({ message: 'Busy', id: 'busy', host: takeoverHost, timeout: 0 });
+      jest.advanceTimersByTime(3000);
+
+      replacedHost.remove();
+      onUpdate(takeoverHost.nextElementSibling);
+      jest.advanceTimersByTime(5000);
+      closeSnackbar('busy');
+      jest.advanceTimersByTime(200 + 3000);
+
+      expect(takeoverHost.querySelector('#timed .nt-snackbar-message').textContent).toBe('Timed');
+   });
+
+   function createDeferred() {
+      let resolve;
+      const promise = new Promise(resolvePromise => resolve = resolvePromise);
+      return { promise, resolve };
+   }
+
+   async function flushPromises() {
+      for (let index = 0; index < 5; index++) {
+         await Promise.resolve();
+      }
+   }
+
+   test('action running when its host is replaced closes the snackbar on the new host when it succeeds', async () => {
+      const prerenderedHost = loadHostFromPageScript();
+      const action = createDeferred();
+      addSnackbar({ message: 'Archived', id: 'archived', actionLabel: 'Undo', actionCallback: () => action.promise, timeout: 0 });
+      prerenderedHost.querySelector('.nt-snackbar-action').click();
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      expect(interactiveHost.querySelector('#archived .nt-snackbar-action').disabled).toBe(true);
+
+      action.resolve(true);
+      await flushPromises();
+      jest.advanceTimersByTime(200);
+
+      expect(interactiveHost.querySelector('#archived')).toBeNull();
+   });
+
+   test('action running when its host is replaced re-enables the actions on the new host when it keeps the snackbar open', async () => {
+      const prerenderedHost = loadHostFromPageScript();
+      const action = createDeferred();
+      addSnackbar({ message: 'Archived', id: 'archived', actionLabel: 'Undo', actionCallback: () => action.promise, timeout: 0 });
+      prerenderedHost.querySelector('.nt-snackbar-action').click();
+
+      const interactiveHost = replaceHostWithInteractiveRender(prerenderedHost);
+      action.resolve(false);
+      await flushPromises();
+      jest.advanceTimersByTime(200);
+
+      expect(interactiveHost.querySelector('#archived .nt-snackbar-message').textContent).toBe('Archived');
+      expect(interactiveHost.querySelector('#archived .nt-snackbar-action').disabled).toBe(false);
+   });
+
+   test('disposing a removed host with no host taking over closes its snackbars', () => {
+      const host = loadHostFromPageScript();
+      const pageScript = host.nextElementSibling;
+      const dotNetReference = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
+      addSnackbar({ message: 'Gone', id: 'gone', dotNetCloseMethod: 'NotifyClosedFromJavaScript', dotNetReference, timeout: 0 });
+
+      host.remove();
+      pageScript.remove();
+      onDispose(pageScript);
+      const laterHost = loadHostFromPageScript();
+
+      expect(laterHost.querySelector('#gone')).toBeNull();
+      expect(dotNetReference.invokeMethodAsync).toHaveBeenCalledWith('NotifyClosedFromJavaScript', 'gone');
+   });
 
    test('onLoad registers the host and exposes the static bridge', () => {
       const host = loadHostFromPageScript();
