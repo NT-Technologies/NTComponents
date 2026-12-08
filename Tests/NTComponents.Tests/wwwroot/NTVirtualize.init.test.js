@@ -795,6 +795,20 @@ describe('NTVirtualize.init', () => {
         }
     });
 
+    test.each([
+        ['both spacers are null', () => [null, null]],
+        ['the top spacer is null', ({ bottomSpacer }) => [null, bottomSpacer]],
+        ['the bottom spacer is null', ({ topSpacer }) => [topSpacer, null]]
+    ])('does nothing when %s because the element left the DOM before init', (_, pickSpacers) => {
+        const elements = createVirtualizedElements();
+        const [topSpacer, bottomSpacer] = pickSpacers(elements);
+
+        expect(() => init(elements.dotNetRef, topSpacer, bottomSpacer, 20, 1, 100)).not.toThrow();
+        expect(intersectionObservers).toHaveLength(0);
+        expect(mutationObservers).toHaveLength(0);
+        expect(elements.dotNetRef.invokeMethodAsync).not.toHaveBeenCalled();
+    });
+
     test('uses the viewport when an ancestor is overflow hidden but not scrollable', () => {
         const { topSpacer, bottomSpacer, dotNetRef } = createVirtualizedElements('hidden');
 
