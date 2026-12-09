@@ -1,0 +1,20 @@
+@page "/notification-ssr-handoff"
+@layout LiveTest.Client.Demos.ToastSsrDemoLayout
+@using NTComponents
+
+@* Test fixture, not a demo: NTComponents.IntegrationTests drives it to prove that a toast and a snackbar queued from static SSR
+   survive their interactive host replacing the prerendered host. The layout has no other notification hosts. *@
+<h3>Notification SSR handoff</h3>
+
+<NTToast @rendermode="HostRenderMode" />
+<NTSnackbar @rendermode="HostRenderMode" />
+
+@NTToast.RenderErrorQueueScript(new NTToastQueueScriptOptions { Id = "ssr-toast", Title = "Queued during SSR", ShowClose = true, Timeout = 0 })
+@NTSnackbar.RenderQueueScript(new NTSnackbarQueueScriptOptions { Id = "ssr-snackbar", Message = "Snackbar queued during SSR", ShowClose = true, Timeout = 0 })
+
+@code {
+    [SupplyParameterFromQuery]
+    public string? Mode { get; set; }
+
+    private IComponentRenderMode HostRenderMode => Mode == "wasm" ? InteractiveWebAssembly : InteractiveServer;
+}

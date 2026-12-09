@@ -438,8 +438,9 @@ function tryShowNext(host: NTToastHostElement): void {
         host.appendChild(element);
 
         if (toast.timeout > 0) {
-            toast.shownAtMilliseconds = Date.now();
-            toast.closeTimeout = window.setTimeout(() => closeToastRecord(host, state, toast), toast.timeout * 1000);
+            toast.shownAtMilliseconds ??= Date.now();
+            toast.closeTimeout = window.setTimeout(() => closeToastRecord(host, state, toast), toast.timeout * 1000 - (Date.now() - toast.shownAtMilliseconds));
+            syncToastProgress(toast);
         }
 
         activeVisibleCount++;
@@ -582,6 +583,12 @@ function initializeHost(host: NTToastHostElement): void {
     syncToastHostForegroundContainer(host);
     showToastHostPopover(host);
     defaultHost = host;
+    // An interactive render replaces prerendered markup with a new host before the old page script is disposed.
+    for (const replacedHost of registeredHosts) {
+        if (!replacedHost.isConnected) {
+            disposeHost(replacedHost, host);
+        }
+    }
     flushPendingToasts(host);
 }
 
@@ -748,14 +755,14 @@ function hideToastHostPopover(host: NTToastHostElement): void {
     }
 }
 
-function disposeHost(host: NTToastHostElement): void {
+function disposeHost(host: NTToastHostElement, successor: NTToastHostElement | null = null): void {
     const state = hostStates.get(host);
     if (!state) {
         return;
     }
 
-    const closedToasts = [...state.activeToasts, ...state.queue];
-    for (const toast of closedToasts) {
+    const toasts = [...state.activeToasts, ...state.queue];
+    for (const toast of toasts) {
         if (toast.closeTimeout !== null) {
             window.clearTimeout(toast.closeTimeout);
             toast.closeTimeout = null;
@@ -776,10 +783,21 @@ function disposeHost(host: NTToastHostElement): void {
     hostStates.delete(host);
     registeredHosts.delete(host);
     releaseDialogLayerObserver();
-    notifyToastsClosed(closedToasts);
+    notifyToastsClosed(successor ? toasts.filter(toast => toast.isClosing) : toasts);
 
     if (defaultHost === host) {
         defaultHost = null;
+    }
+
+    if (successor) {
+        const successorState = getOrCreateState(successor);
+        successorState.queue.push(...toasts.filter(toast => !toast.isClosing));
+        trimToastQueue(successorState.queue, maxQueuedToasts);
+        tryShowNext(successor);
+        // A toast still waiting for room starts a full timeout when it is shown again.
+        for (const toast of successorState.queue) {
+            toast.shownAtMilliseconds = null;
+        }
     }
 }
 
