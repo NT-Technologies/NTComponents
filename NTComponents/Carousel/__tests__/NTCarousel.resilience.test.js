@@ -188,7 +188,7 @@ describe('NTCarousel autoplay resilience', () => {
     expect(carousel.animationFrame).not.toBeNull();
     const activeFrame = carousel.animationFrame;
 
-    viewport.dispatchEvent(new WheelEvent('wheel'));
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
     expect(carousel.animationFrame).toBeNull();
     expect(animationFrames.cancel).toHaveBeenCalledWith(activeFrame);
     expect(carousel.autoPlayTimer).not.toBeNull();
@@ -199,13 +199,27 @@ describe('NTCarousel autoplay resilience', () => {
     expect(jest.getTimerCount()).toBe(1);
   });
 
+  test('scrolling the page past the carousel leaves the rotation and its transition alone', () => {
+    installAnimationFrameQueue();
+    const { carousel, viewport } = createCarousel();
+    jest.advanceTimersByTime(1000);
+    const activeFrame = carousel.animationFrame;
+    expect(activeFrame).not.toBeNull();
+
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 }));
+    expect(carousel.animationFrame).toBe(activeFrame);
+
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, shiftKey: true }));
+    expect(carousel.animationFrame).toBeNull();
+  });
+
   test('a canceled animation frame cannot mutate scroll state if its callback arrives late', () => {
     const animationFrames = installAnimationFrameQueue();
     const { carousel, viewport } = createCarousel();
 
     jest.advanceTimersByTime(1000);
     const staleCallback = animationFrames.frames.get(carousel.animationFrame);
-    viewport.dispatchEvent(new WheelEvent('wheel'));
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
     const scrollAfterCancellation = viewport.scrollLeft;
 
     staleCallback(performance.now() + 1000);
@@ -218,7 +232,7 @@ describe('NTCarousel autoplay resilience', () => {
     const { carousel, viewport } = createCarousel();
     const animateToIndex = jest.spyOn(carousel, 'animateToIndex').mockImplementation(() => {});
 
-    viewport.dispatchEvent(new WheelEvent('wheel'));
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
     jest.advanceTimersByTime(2000);
 
     expect(animateToIndex).toHaveBeenCalledTimes(1);

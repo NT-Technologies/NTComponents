@@ -328,7 +328,12 @@ export class NTCarouselElement extends HTMLElement {
         this.handleScrollEnd()
     }
 
-    private readonly onWheel = (): void => {
+    // Only a wheel along the carousel's axis scrolls it; scrolling the page past it leaves the rotation alone.
+    private readonly onWheel = (event: WheelEvent): void => {
+        const along = this.layout === 'full-screen' ? event.deltaY : event.deltaX || (event.shiftKey ? event.deltaY : 0)
+        if (along === 0) {
+            return
+        }
         this.cancelAnimation()
         this.scheduleAutoPlay()
     }
