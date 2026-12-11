@@ -1,4 +1,4 @@
-import { NTCarouselElement } from '../NTCarousel.razor.js';
+import { NTCarouselElement, onUpdate } from '../NTCarousel.razor.js';
 import { jest } from '@jest/globals';
 
 class ResizeObserverMock {
@@ -262,6 +262,20 @@ describe('NTCarousel', () => {
         expect(end).toBeLessThanOrEqual(width - 15.5);
       }
     }
+  });
+
+  test('the page-script element rendered after the carousel restores the layout an enhanced navigation patch stripped', () => {
+    const { carousel, track } = createCarousel();
+    const pageScript = document.createElement('nt-page-script');
+    carousel.after(pageScript);
+    const width = track.style.inlineSize;
+    track.removeAttribute('style');
+    carousel.removeAttribute('data-enhanced');
+
+    onUpdate(pageScript);
+
+    expect(track.style.inlineSize).toBe(width);
+    expect(carousel.dataset.enhanced).toBe('true');
   });
 
   test('applies parallax only to the media layer through a CSS variable', () => {

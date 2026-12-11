@@ -1306,23 +1306,27 @@ export class NTCarouselElement extends HTMLElement {
     }
 }
 
+// Interop passes the carousel itself. In static rendering the page-script loader passes its own <nt-page-script>, which the
+// component renders right after the carousel; enhanced navigation reaches the carousel only this way, after it patches the DOM.
+function getCarousel(element: Maybe<HTMLElement>): NTCarouselElement | null {
+    if (isCarouselElement(element)) {
+        return element
+    }
+    const previous = element?.previousElementSibling
+    return isCarouselElement(previous) ? previous : null
+}
+
 export function onLoad(element: Maybe<HTMLElement>, dotNetRef: Maybe<DotNetCarouselRef>): void {
     if (!customElements.get('nt-carousel')) {
         customElements.define('nt-carousel', NTCarouselElement)
     }
-    if (isCarouselElement(element)) {
-        element.update(dotNetRef)
-    }
+    getCarousel(element)?.update(dotNetRef)
 }
 
 export function onUpdate(element: Maybe<HTMLElement>, dotNetRef: Maybe<DotNetCarouselRef>): void {
-    if (isCarouselElement(element)) {
-        element.update(dotNetRef)
-    }
+    getCarousel(element)?.update(dotNetRef)
 }
 
 export function onDispose(element: Maybe<HTMLElement>): void {
-    if (isCarouselElement(element)) {
-        element.removeElementListeners()
-    }
+    getCarousel(element)?.removeElementListeners()
 }
