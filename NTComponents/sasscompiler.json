@@ -23,6 +23,7 @@
 		"LazyLoader",
 		"Menus",
 		"NavRail",
+		"Pagination",
 		"Progress",
 		"Scheduler",
 		"Script",

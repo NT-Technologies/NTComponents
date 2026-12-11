@@ -1,0 +1,28 @@
+@inject NavigationManager Navigation
+
+<ul style="margin: 0 0 8px; padding-inline-start: 20px;">
+    @foreach (var fruit in _fruits.Skip(_pageIndex * _pageSize).Take(_pageSize)) {
+        <li>@fruit</li>
+    }
+</ul>
+<NTPagination AriaLabel="Fruit pages"
+              PageIndex="_pageIndex"
+              PageIndexChanged="index => _pageIndex = index"
+              TotalItemCount="_fruits.Length"
+              PageSize="_pageSize"
+              PageSizeChanged="ChangePageSize"
+              PageSizeOptions="[3, 5, 10]"
+              PageSizeLabel="Fruits per page"
+              PageHrefTemplate="@Navigation.GetUriWithQueryParameter("fruit-page", NTPagination.PagePlaceholder)" />
+
+@code {
+    private static readonly string[] _fruits = ["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Date", "Fig", "Grape", "Kiwi", "Lemon", "Lime", "Mango", "Orange", "Peach", "Pear", "Plum"];
+
+    private int _pageIndex;
+    private int _pageSize = 5;
+
+    private void ChangePageSize(int pageSize) {
+        _pageSize = pageSize;
+        _pageIndex = 0;
+    }
+}

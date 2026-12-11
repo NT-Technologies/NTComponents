@@ -78,7 +78,7 @@ public class NTDataGridProviderRefresh_Tests : BunitContext {
         calls[2].StartIndex.Should().Be(2);
         calls[2].Count.Should().Be(2);
 
-        cut.Find(".nt-data-grid-page-size select").Change("3");
+        cut.Find(".nt-pagination-page-size select").Change("3");
         cut.WaitForAssertion(() => calls.Should().HaveCount(4));
         calls[3].StartIndex.Should().Be(0);
         calls[3].Count.Should().Be(3);
@@ -264,7 +264,7 @@ public class NTDataGridProviderRefresh_Tests : BunitContext {
         var cut = Render<NTDataGrid<GridItem>>(parameters => AddPagedParameters(parameters, TrackRequests(calls), pushHistoryEntries: true));
         cut.WaitForAssertion(() => calls.Should().HaveCount(1));
 
-        cut.Find(".nt-data-grid-page-size select").Change("3");
+        cut.Find(".nt-pagination-page-size select").Change("3");
 
         cut.WaitForAssertion(() => calls.Should().HaveCount(2));
         calls[1].Count.Should().Be(3);
@@ -277,7 +277,7 @@ public class NTDataGridProviderRefresh_Tests : BunitContext {
         var provider = TrackRequests(calls);
         var cut = Render<NTDataGrid<GridItem>>(parameters => AddPagedParameters(parameters, provider, pushHistoryEntries: false));
         cut.WaitForAssertion(() => calls.Should().HaveCount(1));
-        cut.Find(".nt-data-grid-page-size select").Change("3");
+        cut.Find(".nt-pagination-page-size select").Change("3");
         cut.WaitForAssertion(() => calls.Should().HaveCount(2));
 
         // A parent that doesn't bind PageSize renders again with the value it passed before.

@@ -55,6 +55,7 @@ public static class ComponentExamples {
         ["NTContainerView"] = Render<ContainerViewExamples>(),
         ["NTFeedView"] = Render<FeedViewExamples>(),
         ["NTListDetailView"] = Render<ListDetailViewExamples>(),
+        ["NTPagination"] = Render<PaginationExamples>(),
         ["NTMultiPaneView"] = Render<MultiPaneViewExamples>(),
         ["NTSupportingPaneView"] = Render<SupportingPaneViewExamples>(),
         ["NTNavigationRail"] = Render<NavigationRailExamples>(),

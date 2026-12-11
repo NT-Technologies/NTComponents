@@ -5,7 +5,6 @@
 @use '../Styles/_Variables/_typescale.scss' as typescale;
 
 $scroll-fade-size: 24px;
-$page-button-size: 24px;
 $touch-target-size: 48px;
 $icon-size: 18px;
 $spacing-xs: 2px;
@@ -364,125 +363,8 @@ $fade-stops: transparent, #000 var(--nt-data-grid-fade-start), #000 calc(100% - 
     }
 }
 
-.nt-data-grid-pagination {
-    @include typescale.nt-label-large;
-
-    display: flex;
-    min-block-size: 48px;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: $spacing-md 12px;
-    padding: $spacing-md;
-    color: colors.$nt-color-on-surface-variant;
-    background: colors.$nt-color-surface-container-low;
-    border-block-start: $border;
-}
-
-.nt-data-grid-page-size {
-    display: inline-flex;
-    align-items: center;
-    gap: $spacing-md;
-    margin-inline-end: auto;
-}
-
-.nt-data-grid-page-size select,
-.nt-data-grid-page-jump select {
-    @include typescale.nt-label-large;
-
-    min-block-size: 32px;
-    padding-block: 4px;
-    padding-inline: $spacing-md 28px;
-    color: colors.$nt-color-on-surface;
-    background: colors.$nt-color-surface;
-    border: 1px solid colors.$nt-color-outline;
-    border-radius: corners.$nt-corner-radius-extra-small;
-}
-
-.nt-data-grid-pagination-buttons {
-    display: flex;
-    justify-content: end;
-
-    .pagination-btn {
-        display: inline-flex;
-        // Keep icon-font fallback text inside its own hit target while fonts load.
-        overflow: hidden;
-        block-size: $page-button-size;
-        inline-size: $page-button-size;
-        min-inline-size: $page-button-size;
-        align-items: center;
-        justify-content: center;
-        margin: 0;
-        padding: 0;
-        color: colors.$nt-color-on-primary-container;
-        background: colors.$nt-color-primary-container;
-        border-radius: corners.$nt-corner-radius-none;
-        font-size: 12px;
-        line-height: $page-button-size;
-        text-align: center;
-        text-decoration: none;
-        vertical-align: middle;
-        outline: none;
-
-        &:hover {
-            background: color-mix(in srgb, #{colors.$nt-color-on-primary-container} #{$state-opacity}, #{colors.$nt-color-primary-container});
-        }
-
-        &:focus-visible {
-            outline: $focus-size solid colors.$nt-color-primary;
-            outline-offset: $focus-size;
-        }
-
-        &.current-page {
-            color: colors.$nt-color-on-primary;
-            background: colors.$nt-color-primary;
-            pointer-events: none;
-        }
-
-        &.nt-disabled {
-            color: on-surface-mix(38%);
-            background: on-surface-mix(12%);
-            pointer-events: none;
-        }
-
-        .nt-icon {
-            font-size: $icon-size;
-        }
-    }
-
-    .nt-data-grid-page-jump {
-        display: none;
-        align-items: center;
-        gap: $spacing-md;
-        padding-inline: $spacing-md;
-        white-space: nowrap;
-    }
-}
-
-// Below the large breakpoint, keep previous, a page dropdown and next instead of a row of page numbers.
-@media #{screen-width.$medium-and-down} {
-    .nt-data-grid-pagination-buttons {
-        .pagination-btn:not(.pagination-previous-page, .pagination-next-page) {
-            display: none;
-        }
-
-        .nt-data-grid-page-jump {
-            display: inline-flex;
-        }
-    }
-}
-
 // Touch screens get Material 3's 48dp minimum target. Compact density keeps its more specific header sizing.
 @media (pointer: coarse) {
-    .nt-data-grid-pagination-buttons .pagination-btn {
-        block-size: $touch-target-size;
-        inline-size: $touch-target-size;
-        min-inline-size: $touch-target-size;
-        line-height: $touch-target-size;
-    }
-
-    .nt-data-grid-page-size select,
-    .nt-data-grid-page-jump select,
     .nt-data-grid-sort-link {
         min-block-size: $touch-target-size;
     }

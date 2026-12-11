@@ -73,7 +73,7 @@ public class NTDataGridResponsive_IntegrationTests : IAsyncLifetime {
         var page = await OpenStaticGridAsync(390);
         var pageSelect = page.GetByRole(AriaRole.Combobox, new() { Name = "Go to page" });
         // The inline handler is a no-op until NTComponents.lib.module.js has defined it, so wait for it before choosing.
-        await page.WaitForFunctionAsync("() => typeof window.NTComponents?.jumpToGridPage === 'function'");
+        await page.WaitForFunctionAsync("() => typeof window.NTComponents?.jumpToPage === 'function'");
 
         await pageSelect.SelectOptionAsync("3");
 
@@ -81,7 +81,7 @@ public class NTDataGridResponsive_IntegrationTests : IAsyncLifetime {
         await Expect(page.GetByRole(AriaRole.Cell, new() { Name = "Order 11", Exact = true })).ToBeVisibleAsync();
         // Enhanced navigation patches in the new page's select, which must still carry the inline handler.
         await Expect(pageSelect).ToHaveValueAsync("3");
-        await Expect(pageSelect).ToHaveAttributeAsync("onchange", "window.NTComponents?.jumpToGridPage(this)");
+        await Expect(pageSelect).ToHaveAttributeAsync("onchange", "window.NTComponents?.jumpToPage(this)");
     }
 
     [Fact]

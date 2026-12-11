@@ -53,9 +53,6 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         "nt-data-grid-row nt-data-grid-row-striped-even",
         "nt-data-grid-row nt-data-grid-row-clickable nt-data-grid-row-striped-even"
     ];
-    // The page dropdown renders at every width (CSS shows it below the large breakpoint), so very large page counts fall back to text.
-    private const int _maxPageJumpOptions = 1_000;
-    private const string _pageHrefPlaceholder = "{page}";
     private readonly List<NTDataGridColumn<TItem>> _columns = [];
     private readonly Dictionary<string, NTDataGridColumn<TItem>> _columnsBySortProperty = new(StringComparer.Ordinal);
     private readonly List<TItem> _loadedItems = [];
@@ -407,10 +404,6 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     private int StartingPageSize => PageSize > 0 ? PageSize : 10;
 
     private int PageCount => Math.Max(1, (int)Math.Ceiling(_totalItemCount / (double)CurrentPageSize));
-
-    private bool CanGoToPreviousPage => ShowPagination && CurrentPageIndex > 0;
-
-    private bool CanGoToNextPage => ShowPagination && CurrentPageIndex < PageCount - 1;
 
     private bool HasRowClickCallback => OnRowClicked.HasDelegate;
 
@@ -897,30 +890,14 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         }
     }
 
-    // Interactive pagination clicks are handled in .NET; without the opt-out, enhanced navigation also follows the link.
-    private string? PaginationEnhanceNav => RendererInfo.IsInteractive ? "false" : null;
-
-    // Static SSR has no .NET event handling, so the page dropdown navigates through an inline handler there instead.
-    private object PageJumpOnChange => RendererInfo.IsInteractive
-        ? EventCallback.Factory.Create<ChangeEventArgs>(this, JumpToPageAsync)
-        : "window.NTComponents?.jumpToGridPage(this)";
-
-    private async Task JumpToPageAsync(ChangeEventArgs args) {
-        if (int.TryParse(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var page)) {
-            await GoToPageAsync(page - 1);
-        }
-    }
-
-    private async Task ChangePageSizeAsync(ChangeEventArgs args) {
-        if (int.TryParse(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var pageSize) && pageSize > 0) {
-            _currentPageSize = pageSize;
-            _currentPageIndex = 0;
-            var uriUpdate = UpdateBrowserUriAsync();
-            await PageSizeChanged.InvokeAsync(pageSize);
-            await PageIndexChanged.InvokeAsync(0);
-            await RefreshDataAsync();
-            await uriUpdate;
-        }
+    private async Task ChangePageSizeAsync(int pageSize) {
+        _currentPageSize = pageSize;
+        _currentPageIndex = 0;
+        var uriUpdate = UpdateBrowserUriAsync();
+        await PageSizeChanged.InvokeAsync(pageSize);
+        await PageIndexChanged.InvokeAsync(0);
+        await RefreshDataAsync();
+        await uriUpdate;
     }
 
     // Callers start this before raising PageIndexChanged and fetching, and await it afterwards. It records the URL before its first
@@ -945,7 +922,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
     private string BuildSortHref(NTDataGridColumn<TItem> column) => BuildHref(0, GetNextSorts(column));
 
-    private string BuildPageHref(int pageIndex) => BuildHref(Math.Clamp(pageIndex, 0, PageCount - 1), _sorts);
+    private string BuildPageSizeHref(int pageSize) => BuildHref(0, _sorts, pageSize);
 
     private string BuildHref(int pageIndex, IReadOnlyList<NTSortDescriptor> sorts, int? pageSize = null) =>
         BuildHref((Math.Max(0, pageIndex) + 1).ToString(CultureInfo.InvariantCulture), sorts, pageSize);
@@ -1080,17 +1057,6 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
     private static string SerializeSorts(IReadOnlyList<NTSortDescriptor> sorts) =>
         string.Join(",", sorts.Select(sort => $"{sort.PropertyName}:{(sort.Direction == SortDirection.Descending ? "desc" : "asc")}"));
-
-    private IEnumerable<int> GetVisiblePageIndices() {
-        var pagesToShow = Math.Min(5, PageCount);
-        return Enumerable.Range(Math.Clamp(CurrentPageIndex - pagesToShow / 2, 0, PageCount - pagesToShow), pagesToShow);
-    }
-
-    private string GetPaginationButtonClass(bool disabled, bool currentPage, string? roleClass = null) => CssClassBuilder.Create("pagination-btn")
-        .AddClass(roleClass, !string.IsNullOrWhiteSpace(roleClass))
-        .AddClass("current-page", currentPage)
-        .AddClass("nt-disabled", disabled)
-        .Build();
 
     private IReadOnlyList<int> GetResolvedPageSizeOptions() {
         var key = (CurrentPageSize, StartingPageSize);
