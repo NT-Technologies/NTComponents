@@ -1072,10 +1072,10 @@ export class NTCarouselElement extends HTMLElement {
                 return { start: largeStart, size: layout.largestSize }
             }
 
-            return {
+            return this.keepWithinPadding({
                 start: largeStart + layout.largestSize + gap + ((relativeIndex - 1) * (layout.smallSize + gap)),
                 size: layout.smallSize
-            }
+            }, layout)
         }
 
         if (!this.reducedMotion && (this.layout === 'hero' || this.layout === 'center-aligned-hero') && state === this.items.length - 1) {
@@ -1084,13 +1084,25 @@ export class NTCarouselElement extends HTMLElement {
                 return { start: largeStart, size: layout.largestSize }
             }
 
-            return {
+            return this.keepWithinPadding({
                 start: largeStart + (relativeIndex * (layout.smallSize + gap)),
                 size: layout.smallSize
-            }
+            }, layout)
         }
 
         return this.getContainedGeometry(relativeIndex)
+    }
+
+    // The hero end states line up small previews beside the large item. Any preview that would cross the side padding goes to the
+    // offscreen anchor instead, so no sliver of a further item shows at the edge.
+    private keepWithinPadding(geometry: ItemGeometry, layout: ContainedLayout): ItemGeometry {
+        if (geometry.start < horizontalPadding - 0.5) {
+            return { start: -anchorSize, size: anchorSize }
+        }
+        if (geometry.start + geometry.size > layout.containerSize - horizontalPadding + 0.5) {
+            return { start: layout.containerSize, size: anchorSize }
+        }
+        return geometry
     }
 
     private interpolateContainedGeometry(lower: ItemGeometry, upper: ItemGeometry, progress: number): ItemGeometry {

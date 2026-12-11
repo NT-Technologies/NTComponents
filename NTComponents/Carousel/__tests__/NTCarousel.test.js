@@ -247,6 +247,23 @@ describe('NTCarousel', () => {
     expect(lastStart + maskWidth(items.at(-1))).toBeCloseTo(viewport.clientWidth - 16);
   });
 
+  test.each(['hero', 'center-aligned-hero'])('%s end states show no sliver of a further item at either edge', layout => {
+    const { carousel, items, viewport } = createCarousel({ layout });
+    const width = viewport.clientWidth;
+    const visibleSpans = () => items
+      .filter(item => item.style.visibility === 'visible')
+      .map(item => [screenMaskStart(item, viewport), screenMaskStart(item, viewport) + maskWidth(item)]);
+
+    for (const position of [0, carousel.snapPositions.at(-1)]) {
+      viewport.scrollLeft = position;
+      carousel.renderItems();
+      for (const [start, end] of visibleSpans()) {
+        expect(start).toBeGreaterThanOrEqual(15.5);
+        expect(end).toBeLessThanOrEqual(width - 15.5);
+      }
+    }
+  });
+
   test('applies parallax only to the media layer through a CSS variable', () => {
     const { items } = createCarousel();
     const media = items[0].querySelector('.nt-carousel-item-media');
