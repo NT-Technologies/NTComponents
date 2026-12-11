@@ -15,7 +15,7 @@
         </div>
     }
     <div class="nt-data-grid-scroll" style="@ScrollStyle" data-nt-drag-scroll="@DragToScroll">
-        <table class="nt-data-grid-table" aria-rowcount="@AccessibleRowCount">
+        <table class="nt-data-grid-table" aria-rowcount="@AccessibleRowCount" aria-busy="@(_awaitingData ? "true" : null)">
             @if (!string.IsNullOrWhiteSpace(Caption)) {
                 <caption>@Caption</caption>
             }
@@ -103,6 +103,10 @@
                       PageSizeOptions="GetResolvedPageSizeOptions()"
                       PageHrefTemplate="@BuildHref(NTPagination.PagePlaceholder, _sorts)"
                       PageSizeHref="@(PersistPageSizeInQuery ? BuildPageSizeHref : null)" />
+    }
+
+    @if (ShowsLoadingProgress) {
+        <NTProgress class="nt-data-grid-progress" Variant="NTProgressVariant.Linear" AriaLabel="Loading rows" />
     }
 </div>
 

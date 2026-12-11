@@ -26,11 +26,29 @@ $fade-stops: transparent, #000 var(--nt-data-grid-fade-start), #000 calc(100% - 
 
     --nt-data-grid-row-size: 36px;
 
+    position: relative;
+
     color: colors.$nt-color-on-surface;
     background: colors.$nt-color-surface;
     border: $border;
     border-radius: corners.$nt-corner-radius-small;
     overflow: hidden;
+}
+
+// While another page or sort loads, the shown rows fade out, then the new rows fade in.
+.nt-data-grid-table > tbody {
+    transition: opacity motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+}
+
+.nt-data-grid-loading > .nt-data-grid-scroll > .nt-data-grid-table > tbody {
+    opacity: 0.38;
+}
+
+.nt-data-grid ::deep .nt-data-grid-progress {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 4;
 }
 
 .nt-data-grid-scroll {

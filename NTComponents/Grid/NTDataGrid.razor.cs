@@ -97,6 +97,8 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     private bool _restoredProviderResult;
     private bool _restoreAttempted;
     private bool _hasLoadedProviderResult;
+    // True until the current data source answers, so an empty grid shows placeholder rows instead of EmptyText.
+    private bool _awaitingData = true;
     private PersistentComponentState? _persistentComponentState;
 
     /// <summary>Gets or sets detail content for a parent row. Accepts any HTML or Blazor components, including a non-paginated, non-virtualized NTDataGrid.</summary>
@@ -178,7 +180,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     [Parameter]
     public string? Caption { get; set; }
 
-    /// <summary>Gets or sets the message rendered when no items are available.</summary>
+    /// <summary>Gets or sets the message rendered when no items are available. Until the first response arrives, the grid shows shimmering placeholder rows instead: a page of them, or <see cref="VirtualizationInitialItemCount" /> when virtualized. While a later page or sort loads, the current rows fade under a progress bar.</summary>
     [Parameter]
     public string EmptyText { get; set; } = "No data";
 
@@ -411,12 +413,16 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
     private float ResolvedVirtualizationItemSize => Math.Max(1, _hasVirtualizationItemSizeParameter ? VirtualizationItemSize : Density == NTDataGridDensity.Compact ? 28 : 36);
 
+    // Rows from the previous view stay visible, faded under a progress bar, until the next view's rows arrive.
+    private bool ShowsLoadingProgress => _awaitingData && !Virtualize && _loadedItems.Count > 0;
+
     private string RootClass => CssClassBuilder.Create("nt-data-grid")
         .AddClass("nt-data-grid-compact", Density == NTDataGridDensity.Compact)
         .AddClass("nt-data-grid-striped", Appearance == NTDataGridAppearance.Striped)
         .AddClass("nt-data-grid-cell-dividers", ShowCellDividers)
         .AddClass("nt-data-grid-virtualized", Virtualize)
         .AddClass("nt-data-grid-full-height", FullHeight)
+        .AddClass("nt-data-grid-loading", ShowsLoadingProgress)
         .AddClass(_class, !string.IsNullOrWhiteSpace(_class))
         .Build();
 
@@ -589,8 +595,14 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     internal async Task CompleteInitialColumnConfigurationAsync() {
         if (!_initialColumnConfigurationComplete) {
             _initialColumnConfigurationComplete = true;
+            _awaitingData = _columns.Count > 0;
             if (_columns.Count > 0 && !_disposed) {
-                await ReloadAsync();
+                // Show the headers and full-width placeholder rows while the data source is still answering.
+                var reload = ReloadAsync();
+                if (!reload.IsCompleted) {
+                    StateHasChanged();
+                }
+                await reload;
                 if (!_disposed) {
                     await InvokeAsync(StateHasChanged);
                 }
@@ -684,6 +696,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
         try {
             previousRefreshCancellation?.Cancel();
+            _awaitingData = true;
             InitializeSorts();
             var startIndex = ShowPagination ? CurrentPageIndex * CurrentPageSize : 0;
             int? count = ShowPagination || ItemsProvider is not null ? CurrentPageSize : null;
@@ -710,6 +723,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         finally {
             if (ReferenceEquals(_refreshCancellation, refreshCancellation)) {
                 _refreshCancellation = null;
+                _awaitingData = false;
             }
 
             refreshCancellation.Dispose();
@@ -723,11 +737,13 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         if (_disposed) {
             return new NTVirtualizeItemsProviderResult<TItem>([], 0);
         }
+        var answered = _awaitingData;
+        _awaitingData = false;
         RegisterRowIndices(request.StartIndex, result.Items);
         TrimVirtualizedRowIndices(request.StartIndex, result.Items.Count);
         var totalChanged = _totalItemCount != Math.Max(0, result.TotalItemCount);
         await SetTotalItemCountAsync(result.TotalItemCount);
-        if (totalChanged && !_disposed) {
+        if ((totalChanged || answered) && !_disposed) {
             await InvokeAsync(StateHasChanged);
         }
         return new NTVirtualizeItemsProviderResult<TItem>(result.Items, result.TotalItemCount);
@@ -868,6 +884,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             var uriUpdate = UpdateBrowserUriAsync();
             await PageIndexChanged.InvokeAsync(0);
             if (Virtualize) {
+                _awaitingData = true;
                 _virtualizeVersion++;
                 StateHasChanged();
             }
@@ -1103,6 +1120,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         _rowIndices.Clear();
         _loadedItems.Clear();
         _totalItemCount = 0;
+        _awaitingData = true;
         _virtualizeVersion++;
     }
 
@@ -1177,6 +1195,14 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     }
 
     private RenderFragment RenderEmptyRow() => builder => {
+        if (_awaitingData) {
+            var count = Math.Max(1, Virtualize ? VirtualizationInitialItemCount : CurrentPageSize);
+            for (var i = 0; i < count; i++) {
+                RenderPlaceholderRow(builder, null);
+            }
+            return;
+        }
+
         builder.OpenElement(0, "tr");
         builder.AddAttribute(1, "class", "nt-data-grid-row nt-data-grid-row-empty");
         builder.OpenElement(2, "td");
@@ -1186,13 +1212,16 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         builder.CloseElement();
     };
 
-    private RenderFragment RenderLoadingRow(PlaceholderContext context) => builder => {
+    private RenderFragment RenderLoadingRow(PlaceholderContext context) => builder => RenderPlaceholderRow(builder, context);
+
+    // Virtualizer placeholders carry the measurement attributes; the rows shown before the first response don't.
+    private void RenderPlaceholderRow(RenderTreeBuilder builder, PlaceholderContext? context) {
         builder.OpenElement(0, "tr");
         builder.AddAttribute(1, "class", "nt-data-grid-row nt-data-grid-row-placeholder");
-        var rowSize = Math.Max(1, context.Size).ToString(CultureInfo.InvariantCulture);
+        var rowSize = context is { } virtualized ? Math.Max(1, virtualized.Size).ToString(CultureInfo.InvariantCulture) : null;
         builder.AddAttribute(2, "data-nt-virtualize-size", rowSize);
-        builder.AddAttribute(3, "data-nt-virtualize-placeholder", "true");
-        builder.AddAttribute(4, "aria-rowindex", RowDetailTemplate is null ? (long)context.Index : (long?)null);
+        builder.AddAttribute(3, "data-nt-virtualize-placeholder", context is null ? null : "true");
+        builder.AddAttribute(4, "aria-rowindex", RowDetailTemplate is null && context is { } indexed ? (long)indexed.Index : (long?)null);
         builder.AddAttribute(5, "aria-hidden", "true");
         builder.OpenElement(6, "td");
         builder.AddAttribute(7, "class", "nt-data-grid-cell nt-data-grid-cell-placeholder");
@@ -1206,7 +1235,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         builder.CloseElement();
         builder.CloseElement();
         builder.CloseElement();
-    };
+    }
 
     private RenderFragment RenderSpacerCell(PlaceholderContext context) => builder => {
         builder.OpenElement(0, "td");
