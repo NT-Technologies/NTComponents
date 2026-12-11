@@ -62,6 +62,8 @@ const parallaxDistance = 24
 const anchorSize = 1
 const preferredItemWidthDefault = 186
 const interactionTransferLifetime = 1500
+// A looping carousel scrolls through this much native range per side before it recenters on settling.
+const loopReach = 20000
 const transferredInteractions = new Map<string, TransferredInteractionState>()
 
 function clamp(value: number, minimum: number, maximum: number): number {
@@ -74,6 +76,10 @@ function isDotNetReference(value: unknown): value is DotNetCarouselRef {
 
 function isCarouselElement(value: unknown): value is NTCarouselElement {
     return value instanceof NTCarouselElement
+}
+
+function wrapIndex(value: number, count: number): number {
+    return ((value % count) + count) % count
 }
 
 function lerp(start: number, end: number, progress: number): number {
@@ -102,21 +108,35 @@ export class NTCarouselElement extends HTMLElement {
     private allowDragging = true
     private animationFrame: number | null = null
     private animationGeneration = 0
+    private autoPlayDueAt = 0
     private autoPlayIntervalMs: number | null = null
     private autoPlayTimer: number | null = null
     private autoPlayUserPaused = false
     private containedLayout: ContainedLayout | null = null
     private dotNetRef: DotNetCarouselRef | null = null
     private dragState: DragState | null = null
+    private heldIndex: number | null = null
+    private heldRemaining: number | null = null
+    private holdPointerId: number | null = null
     private hovering = false
+    private indicatorActive = -1
+    private indicators: HTMLElement | null = null
+    private pointerPressed = false
     private initialized = false
     private isRtl = false
     private itemPositions: number[] = []
     private itemSizes: number[] = []
+    // The rendered items, then any copies a loop adds when it has too few items to fill every slot.
     private items: HTMLElement[] = []
+    private sourceItems: HTMLElement[] = []
     private lastNotifiedIndex = 0
     private lastLogicalScroll = 0
     private layout: LayoutName = 'multi-browse'
+    // Looping keeps one cycle of snap positions in the middle of a long native range; items render from the position within the cycle.
+    private loopCycle = 0
+    private loopRequested = false
+    private looping = false
+    private trackSize = 0
     private maxLargeItemWidth: number | null = null
     private preferredItemWidth = preferredItemWidthDefault
     private maxScroll = 0
@@ -149,6 +169,12 @@ export class NTCarouselElement extends HTMLElement {
     }
 
     private readonly onFocusIn = (event: FocusEvent): void => {
+        // With dots shown, focus from a press is part of a grab or a dot click: the dots follow where the carousel settles, and
+        // rotation pauses only while the press lasts. Keyboard focus still moves the current item and pauses rotation.
+        if (this.indicators && (this.pointerPressed || this.indicators.contains(event.target as Node | null))) {
+            return
+        }
+
         const item = (event.target as Element | null)?.closest<HTMLElement>('[data-carousel-item]')
         if (item) {
             const index = this.items.indexOf(item)
@@ -159,6 +185,10 @@ export class NTCarouselElement extends HTMLElement {
         }
 
         this.setAutoPlayPaused(true)
+    }
+
+    private readonly onPointerPressChange = (event: PointerEvent): void => {
+        this.pointerPressed = event.type === 'pointerdown'
     }
 
     private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -183,7 +213,7 @@ export class NTCarouselElement extends HTMLElement {
             targetIndex = 0
         }
         else if (event.key === 'End') {
-            targetIndex = this.items.length - 1
+            targetIndex = this.sourceItems.length - 1
         }
         else if (this.layout === 'full-screen') {
             if (event.key === 'ArrowUp') {
@@ -206,6 +236,12 @@ export class NTCarouselElement extends HTMLElement {
 
         event.preventDefault()
         this.clearAutoPlayTimer()
+        if (this.looping) {
+            const direction = event.key === 'Home' || event.key === 'End' ? 0 : Math.sign(targetIndex - currentIndex)
+            const index = wrapIndex(targetIndex, this.items.length)
+            this.animateToIndex(index, true, 0, this.getLoopSnap(index, this.getLogicalScroll(), direction))
+            return
+        }
         this.animateToIndex(clamp(targetIndex, 0, this.items.length - 1), true)
     }
 
@@ -215,7 +251,7 @@ export class NTCarouselElement extends HTMLElement {
             return
         }
         if (event.pointerType === 'touch') {
-            this.clearAutoPlayTimer()
+            this.holdAutoPlay()
             return
         }
         if (!this.allowDragging) {
@@ -233,7 +269,7 @@ export class NTCarouselElement extends HTMLElement {
             velocity: 0
         }
         this.viewport.classList.add('nt-carousel-dragging')
-        this.clearAutoPlayTimer()
+        this.holdAutoPlay()
         this.viewport.setPointerCapture(event.pointerId)
     }
 
@@ -267,7 +303,7 @@ export class NTCarouselElement extends HTMLElement {
         }
         if (!this.dragState) {
             if (event.pointerType === 'touch') {
-                this.scheduleAutoPlay()
+                this.resumeAutoPlay()
             }
             return
         }
@@ -277,8 +313,17 @@ export class NTCarouselElement extends HTMLElement {
 
         const releaseVelocity = this.dragState.velocity
         const projectedScroll = this.getLogicalScroll() + (releaseVelocity * 220)
+        const singleStep = this.layout === 'hero' || this.layout === 'center-aligned-hero' || this.layout === 'full-screen'
         let targetIndex = this.findNearestIndex(projectedScroll)
-        if (this.layout === 'hero' || this.layout === 'center-aligned-hero' || this.layout === 'full-screen') {
+        let targetPosition: number | undefined
+        if (this.looping) {
+            const target = this.findNearestSnap(projectedScroll)
+            const start = this.findNearestSnap(this.dragState.startScroll)
+            const direction = Math.sign(target.position - start.position)
+            targetIndex = singleStep && direction !== 0 ? wrapIndex(start.index + direction, this.items.length) : target.index
+            targetPosition = singleStep && direction !== 0 ? this.getLoopSnap(targetIndex, start.position, direction) : target.position
+        }
+        else if (singleStep) {
             const startingIndex = this.findNearestIndex(this.dragState.startScroll)
             targetIndex = clamp(targetIndex, startingIndex - 1, startingIndex + 1)
         }
@@ -293,10 +338,15 @@ export class NTCarouselElement extends HTMLElement {
         }
 
         if (this.snapEnabled) {
-            this.animateToIndex(targetIndex, false, releaseVelocity)
+            if (targetPosition == null) {
+                this.animateToIndex(targetIndex, false, releaseVelocity)
+            }
+            else {
+                this.animateToIndex(targetIndex, false, releaseVelocity, targetPosition)
+            }
         }
         else {
-            this.finishSettlement(this.findNearestIndex(this.getLogicalScroll()))
+            this.finishSettlement(this.findNearestSnap(this.getLogicalScroll()).index)
         }
     }
 
@@ -386,9 +436,13 @@ export class NTCarouselElement extends HTMLElement {
         document.removeEventListener('visibilitychange', this.onVisibilityChange)
         this.removeEventListener('click', this.onClickCapture, true)
         this.removeEventListener('focusin', this.onFocusIn)
+        this.removeEventListener('pointerdown', this.onPointerPressChange, true)
+        this.removeEventListener('pointerup', this.onPointerPressChange, true)
+        this.removeEventListener('pointercancel', this.onPointerPressChange, true)
         this.removeEventListener('keydown', this.onKeyDown)
         this.removeEventListener('pointerenter', this.onPointerEnter)
         this.removeEventListener('pointerleave', this.onPointerLeave)
+        this.setIndicators(null)
         this.viewport?.removeEventListener('pointerdown', this.onPointerDown)
         this.viewport?.removeEventListener('pointermove', this.onPointerMove)
         this.viewport?.removeEventListener('pointerup', this.onPointerUp)
@@ -418,11 +472,15 @@ export class NTCarouselElement extends HTMLElement {
 
         this.viewport = viewport
         this.track = track
-        this.items = Array.from(track.querySelectorAll<HTMLElement>(':scope > [data-carousel-item]'))
+        track.querySelectorAll(':scope > [data-carousel-copy]').forEach(copy => copy.remove())
+        this.sourceItems = Array.from(track.querySelectorAll<HTMLElement>(':scope > [data-carousel-item]'))
+        this.items = [...this.sourceItems]
         this.updateItemLabels()
         this.layout = this.readLayout()
         this.allowDragging = parseBoolean(this.dataset.allowDragging ?? null, true)
         this.snapEnabled = parseBoolean(this.dataset.snap ?? null, true)
+        this.loopRequested = parseBoolean(this.dataset.loop ?? null, false)
+        const previousInterval = this.autoPlayIntervalMs
         this.autoPlayIntervalMs = parsePositiveNumber(this.dataset.autoPlayInterval ?? null)
         this.autoPlayIntervalMs = this.autoPlayIntervalMs == null ? null : this.autoPlayIntervalMs * 1000
         this.maxLargeItemWidth = parsePositiveNumber(this.dataset.maxLargeWidth ?? null)
@@ -438,6 +496,7 @@ export class NTCarouselElement extends HTMLElement {
         if (!this.initialized) {
             this.addElementListeners()
         }
+        this.setIndicators(this.querySelector<HTMLElement>(':scope > [data-carousel-indicators]'))
 
         this.activeIndex = clamp(this.activeIndex, 0, Math.max(0, this.items.length - 1))
         this.lastNotifiedIndex = clamp(this.lastNotifiedIndex, 0, Math.max(0, this.items.length - 1))
@@ -449,17 +508,66 @@ export class NTCarouselElement extends HTMLElement {
             this.restoreTransferredInteraction()
         }
         this.observeMutations()
-        this.scheduleAutoPlay()
+        // Re-renders and enhanced navigation call update again; a running interval keeps going so the progress dot doesn't restart.
+        if (this.autoPlayTimer == null || this.autoPlayIntervalMs !== previousInterval || this.sourceItems.length < 2) {
+            this.scheduleAutoPlay()
+        }
     }
 
-    private readonly onPointerEnter = (): void => {
+    // Hovering pauses rotation unless dots are shown, where the progress keeps running; data-pause-on-hover overrides either way.
+    // Touch has no hover: holding the carousel pauses it instead.
+    private readonly onPointerEnter = (event: PointerEvent): void => {
+        const pauseOnHover = this.dataset.pauseOnHover == null ? !this.indicators : parseBoolean(this.dataset.pauseOnHover, false)
+        if (!pauseOnHover || event.pointerType === 'touch') {
+            return
+        }
+
         this.hovering = true
-        this.clearAutoPlayTimer()
+        this.holdAutoPlay()
     }
 
     private readonly onPointerLeave = (): void => {
+        if (!this.hovering) {
+            return
+        }
+
         this.hovering = false
-        this.scheduleAutoPlay()
+        // With dots the fill shows where rotation stopped, so it continues from there; without them a fresh interval starts.
+        if (!this.indicators) {
+            this.heldIndex = null
+        }
+        this.resumeAutoPlay()
+    }
+
+    private readonly onIndicatorClick = (event: MouseEvent): void => {
+        const index = this.getIndicatorIndex(event.target)
+        if (index != null && index !== this.activeIndex) {
+            this.clearAutoPlayTimer()
+            this.animateToIndex(index)
+        }
+    }
+
+    // Holding the current dot freezes rotation and its progress; letting go continues the interval where it stopped.
+    private readonly onIndicatorPointerDown = (event: PointerEvent): void => {
+        const button = this.getIndicatorButton(event.target)
+        if (!button || Number(button.dataset.index) !== this.activeIndex || this.autoPlayIntervalMs == null || this.holdPointerId != null || (event.pointerType === 'mouse' && event.button !== 0)) {
+            return
+        }
+
+        this.holdPointerId = event.pointerId
+        button.setAttribute('data-held', '')
+        this.holdAutoPlay()
+        button.setPointerCapture?.(event.pointerId)
+    }
+
+    private readonly onIndicatorPointerUp = (event: PointerEvent): void => {
+        if (this.holdPointerId !== event.pointerId) {
+            return
+        }
+
+        this.holdPointerId = null
+        this.indicators?.querySelector(':scope > [data-held]')?.removeAttribute('data-held')
+        this.resumeAutoPlay()
     }
 
     private addElementListeners(): void {
@@ -470,6 +578,9 @@ export class NTCarouselElement extends HTMLElement {
         this.initialized = true
         this.addEventListener('click', this.onClickCapture, true)
         this.addEventListener('focusin', this.onFocusIn)
+        this.addEventListener('pointerdown', this.onPointerPressChange, true)
+        this.addEventListener('pointerup', this.onPointerPressChange, true)
+        this.addEventListener('pointercancel', this.onPointerPressChange, true)
         this.addEventListener('keydown', this.onKeyDown)
         this.addEventListener('pointerenter', this.onPointerEnter)
         this.addEventListener('pointerleave', this.onPointerLeave)
@@ -486,32 +597,34 @@ export class NTCarouselElement extends HTMLElement {
         this.resizeObserver.observe(this.viewport)
     }
 
-    private animateToIndex(index: number, focus = false, initialVelocity = 0): void {
+    private animateToIndex(index: number, focus = false, initialVelocity = 0, targetPosition?: number): void {
         if (!this.viewport || this.snapPositions.length === 0) {
             return
         }
 
         const targetIndex = clamp(index, 0, this.snapPositions.length - 1)
         const start = this.getLogicalScroll()
-        const target = this.snapPositions[targetIndex]
+        const target = targetPosition ?? (this.looping ? this.getLoopSnap(targetIndex, start, 0) : this.snapPositions[targetIndex])
         this.activeIndex = targetIndex
         this.updateTabStops(targetIndex)
-        const focusTarget = this.items[targetIndex]
-        focusTarget?.removeAttribute('aria-hidden')
-        if (focus) {
-            if (focusTarget) {
-                focusTarget.style.visibility = 'visible'
+        // A loop copy can't take focus; its real item gets it once settling has moved it into place.
+        const focusTarget: HTMLElement | undefined = this.sourceItems[targetIndex]
+        const settle = (): void => {
+            this.finishSettlement(targetIndex)
+            if (focus) {
+                this.items[this.activeIndex]?.focus({ preventScroll: true })
             }
-            focusTarget?.focus({ preventScroll: true })
+        }
+        focusTarget?.removeAttribute('aria-hidden')
+        if (focus && focusTarget) {
+            focusTarget.style.visibility = 'visible'
+            focusTarget.focus({ preventScroll: true })
         }
 
         if (this.reducedMotion || Math.abs(target - start) < 1) {
             this.setLogicalScroll(target)
             this.renderItems()
-            if (focus) {
-                focusTarget?.focus({ preventScroll: true })
-            }
-            this.finishSettlement(targetIndex)
+            settle()
             return
         }
 
@@ -538,10 +651,7 @@ export class NTCarouselElement extends HTMLElement {
             }
             else {
                 this.animationFrame = null
-                if (focus) {
-                    focusTarget?.focus({ preventScroll: true })
-                }
-                this.finishSettlement(targetIndex)
+                settle()
             }
         }
         this.animationFrame = requestAnimationFrame(tick)
@@ -555,11 +665,33 @@ export class NTCarouselElement extends HTMLElement {
         }
     }
 
+    // Holding the carousel or its current dot stops rotation, keeping the time left so a release on the same item continues it.
+    private holdAutoPlay(): void {
+        if (this.heldIndex == null) {
+            this.heldIndex = this.activeIndex
+            this.heldRemaining = this.autoPlayTimer == null ? null : Math.max(0, this.autoPlayDueAt - performance.now())
+        }
+        this.clearAutoPlayTimer()
+    }
+
+    private resumeAutoPlay(): void {
+        // Still hovered or held: keep the paused time for when that ends.
+        if (this.hovering || this.holdPointerId != null) {
+            return
+        }
+
+        const remaining = this.heldIndex === this.activeIndex ? this.heldRemaining : null
+        this.heldIndex = null
+        this.heldRemaining = null
+        this.scheduleAutoPlay(remaining ?? undefined)
+    }
+
     private clearAutoPlayTimer(): void {
         if (this.autoPlayTimer != null) {
             window.clearTimeout(this.autoPlayTimer)
             this.autoPlayTimer = null
         }
+        this.indicators?.removeAttribute('data-autoplay-running')
     }
 
     private createContainedLayout(width: number): ContainedLayout {
@@ -630,7 +762,9 @@ export class NTCarouselElement extends HTMLElement {
     private createMultiBrowseArrangement(available: number, targetLarge: number): MultiBrowseArrangement {
         const targetSmall = clamp(targetLarge / 3, 40, 56)
         const targetMedium = (targetLarge + targetSmall) / 2
-        const maximumLargeCount = Math.max(1, Math.min(this.items.length - 2, Math.floor((available - targetMedium - targetSmall - (gap * 2)) / (targetLarge + gap))))
+        // A loop has no end, so its copies can fill every large slot; otherwise the items cap how many are large.
+        const itemLimit = this.loopRequested && this.sourceItems.length >= 2 ? Number.POSITIVE_INFINITY : this.sourceItems.length
+        const maximumLargeCount = Math.max(1, Math.min(itemLimit - 2, Math.floor((available - targetMedium - targetSmall - (gap * 2)) / (targetLarge + gap))))
         let best: (MultiBrowseArrangement & { cost: number }) | null = null
 
         for (let largeCount = maximumLargeCount; largeCount >= 1; largeCount--) {
@@ -684,8 +818,105 @@ export class NTCarouselElement extends HTMLElement {
         return nearestIndex
     }
 
+    // The nearest snap in any cycle, for a looping carousel; otherwise the nearest of the fixed snaps.
+    private findNearestSnap(scroll: number): { index: number, position: number } {
+        if (!this.looping) {
+            const index = this.findNearestIndex(scroll)
+            return { index, position: this.snapPositions[index] ?? 0 }
+        }
+
+        const cycle = Math.floor(scroll / this.loopCycle)
+        let best = { index: 0, position: this.snapPositions[0] }
+        for (let offset = -1; offset <= 1; offset++) {
+            for (let index = 0; index < this.snapPositions.length; index++) {
+                const position = this.snapPositions[index] + ((cycle + offset - this.getLoopMiddle()) * this.loopCycle)
+                if (Math.abs(position - scroll) < Math.abs(best.position - scroll)) {
+                    best = { index, position }
+                }
+            }
+        }
+        return best
+    }
+
+    // The copy of an item's snap to move to: the nearest one, or the first one past the current position in the given direction.
+    private getLoopSnap(index: number, from: number, direction: number): number {
+        const base = this.snapPositions[index] - (this.getLoopMiddle() * this.loopCycle)
+        const cycle = Math.floor((from - base) / this.loopCycle)
+        const candidates = [cycle - 1, cycle, cycle + 1, cycle + 2].map(value => base + (value * this.loopCycle))
+        if (direction > 0) {
+            return candidates.find(position => position > from + 0.5) ?? candidates[3]
+        }
+        if (direction < 0) {
+            return [...candidates].reverse().find(position => position < from - 0.5) ?? candidates[0]
+        }
+        return candidates.reduce((best, position) => Math.abs(position - from) < Math.abs(best - from) ? position : best)
+    }
+
+    private getLoopMiddle(): number {
+        return Math.floor(this.maxScroll / this.loopCycle / 2)
+    }
+
+    // How many sets of the items a loop needs so that none has to show in two places at once.
+    private getLoopSets(slotCount: number): number {
+        return Math.ceil(Math.max(3, slotCount) / this.sourceItems.length)
+    }
+
+    // Loops two or more items. When they can't fill every slot, the track gets inert copies of whole sets of them; the copies are
+    // hidden from assistive technology and never take focus, and settling moves the real item into place.
+    private prepareLoop(sets: number): boolean {
+        const looping = this.loopRequested && this.sourceItems.length >= 2
+        const copyCount = looping ? (sets - 1) * this.sourceItems.length : 0
+        if (this.items.length - this.sourceItems.length !== copyCount) {
+            this.items.slice(this.sourceItems.length).forEach(copy => copy.remove())
+            const copies: HTMLElement[] = []
+            for (let index = 0; index < copyCount; index++) {
+                const copy = this.sourceItems[index % this.sourceItems.length].cloneNode(true) as HTMLElement
+                copy.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
+                copy.removeAttribute('id')
+                copy.setAttribute('data-carousel-copy', '')
+                copy.setAttribute('aria-hidden', 'true')
+                copy.inert = true
+                copies.push(copy)
+            }
+            this.track?.append(...copies)
+            this.items = [...this.sourceItems, ...copies]
+        }
+        return looping
+    }
+
+    // Sets up the snaps of one cycle in the middle of a native range that reaches far in both directions.
+    private applyLoopRange(cycle: number, snaps: readonly number[]): void {
+        const middle = Math.max(1, Math.ceil(loopReach / cycle))
+        this.loopCycle = cycle
+        this.maxScroll = cycle * middle * 2
+        this.snapPositions = snaps.map(position => position + (middle * cycle))
+    }
+
+    // Moves a looping carousel that has drifted toward either end of its range back by whole cycles, which renders identically.
+    private recenterLoop(): void {
+        if (!this.looping) {
+            return
+        }
+
+        const scroll = this.getLogicalScroll()
+        const drift = Math.floor(scroll / this.loopCycle) - this.getLoopMiddle()
+        if (Math.abs(drift) * this.loopCycle >= loopReach / 2) {
+            this.setLogicalScroll(scroll - (drift * this.loopCycle))
+            this.renderItems()
+        }
+    }
+
     private finishSettlement(index: number): void {
-        this.activeIndex = clamp(index, 0, Math.max(0, this.items.length - 1))
+        index = clamp(index, 0, Math.max(0, this.items.length - 1))
+        const source = index % Math.max(1, this.sourceItems.length)
+        if (this.looping && source !== index) {
+            // A copy settled in place: shift by whole sets so its real item, identical to look at, takes the spot.
+            this.setLogicalScroll(this.getLogicalScroll() - (this.snapPositions[index] - this.snapPositions[source]))
+            this.renderItems()
+            index = source
+        }
+        this.recenterLoop()
+        this.activeIndex = index
         this.updateTabStops(this.activeIndex)
         if (this.activeIndex !== this.lastNotifiedIndex) {
             this.lastNotifiedIndex = this.activeIndex
@@ -695,7 +926,7 @@ export class NTCarouselElement extends HTMLElement {
                 })
             }
         }
-        this.scheduleAutoPlay()
+        this.resumeAutoPlay()
     }
 
     private getContainedGeometry(position: number): ItemGeometry {
@@ -753,8 +984,20 @@ export class NTCarouselElement extends HTMLElement {
             return
         }
 
-        const nearest = this.findNearestIndex(this.getLogicalScroll())
-        if (this.snapEnabled && Math.abs(this.getLogicalScroll() - this.snapPositions[nearest]) > 1) {
+        const scroll = this.getLogicalScroll()
+        if (this.looping) {
+            const nearest = this.findNearestSnap(scroll)
+            if (this.snapEnabled && Math.abs(scroll - nearest.position) > 1) {
+                this.animateToIndex(nearest.index, false, 0, nearest.position)
+            }
+            else {
+                this.finishSettlement(nearest.index)
+            }
+            return
+        }
+
+        const nearest = this.findNearestIndex(scroll)
+        if (this.snapEnabled && Math.abs(scroll - this.snapPositions[nearest]) > 1) {
             this.animateToIndex(nearest)
         }
         else {
@@ -795,7 +1038,13 @@ export class NTCarouselElement extends HTMLElement {
         const height = Math.max(40, this.viewport.clientHeight - (verticalPadding * 2))
         this.containedLayout = this.createContainedLayout(width)
         const visibleKeylines = this.containedLayout.maximumKeyline - this.containedLayout.minimumKeyline + 1
-        if (!this.reducedMotion && this.layout === 'multi-browse') {
+        // Looping fills every keyline plus the item leaving at the start and the one entering at the end.
+        this.looping = this.prepareLoop(this.getLoopSets(visibleKeylines + 2))
+        if (this.looping) {
+            const step = this.containedLayout.step
+            this.applyLoopRange(this.items.length * step, this.items.map((_, index) => index * step))
+        }
+        else if (!this.reducedMotion && this.layout === 'multi-browse') {
             const baseShift = Math.max(0, this.items.length - visibleKeylines)
             const lastDefaultIndex = baseShift + this.containedLayout.focalCount - 1
             const trailingSizes = this.containedLayout.states[0].slice(this.containedLayout.focalCount).map(keyline => keyline.size).reverse()
@@ -812,7 +1061,9 @@ export class NTCarouselElement extends HTMLElement {
             const maximumState = this.reducedMotion ? Math.max(0, this.items.length - visibleKeylines) : Math.max(0, this.items.length - 1)
             this.snapPositions = this.items.map((_, index) => Math.min(index, maximumState) * this.containedLayout!.step)
         }
-        this.maxScroll = this.snapPositions.at(-1) ?? 0
+        if (!this.looping) {
+            this.maxScroll = this.snapPositions.at(-1) ?? 0
+        }
         this.track.style.inlineSize = `${this.maxScroll + width}px`
         this.track.style.blockSize = '100%'
         this.track.style.minBlockSize = '0'
@@ -834,10 +1085,17 @@ export class NTCarouselElement extends HTMLElement {
         this.containedLayout = null
         const width = this.viewport.clientWidth
         const height = this.viewport.clientHeight
+        this.looping = this.prepareLoop(this.getLoopSets(3))
         this.itemPositions = this.items.map((_, index) => index * (height + 16))
         this.itemSizes = this.items.map(() => height)
-        this.snapPositions = [...this.itemPositions]
-        this.maxScroll = this.snapPositions.at(-1) ?? 0
+        if (this.looping) {
+            this.applyLoopRange(this.items.length * (height + 16), this.itemPositions)
+            this.itemPositions = [...this.snapPositions]
+        }
+        else {
+            this.snapPositions = [...this.itemPositions]
+            this.maxScroll = this.snapPositions.at(-1) ?? 0
+        }
         this.track.style.inlineSize = `${width}px`
         this.track.style.blockSize = `${this.maxScroll + height}px`
         this.track.style.minBlockSize = '0'
@@ -862,24 +1120,41 @@ export class NTCarouselElement extends HTMLElement {
         this.containedLayout = null
         const width = this.viewport.clientWidth
         const height = Math.max(40, this.viewport.clientHeight - (verticalPadding * 2))
-        let start = horizontalPadding
-        this.itemPositions = []
-        this.itemSizes = []
-        for (const item of this.items) {
+        const sizes = this.sourceItems.map(item => {
             const ratio = this.layout === 'uncontained-multi-aspect-ratio'
                 ? clamp(parsePositiveNumber(item.dataset.aspectRatio ?? null) ?? 1, 9 / 16, 16 / 9)
                 : null
-            const size = ratio == null
+            return ratio == null
                 ? Math.max(120, Math.min(this.maxLargeItemWidth ?? 320, Math.min(width * 0.72, height * 1.25)))
                 : height * ratio
+        })
+        // A loop needs one cycle to be wider than the viewport plus its widest item, so no item shows twice.
+        const setWidth = sizes.reduce((total, size) => total + size + gap, 0)
+        this.looping = this.prepareLoop(Math.max(this.getLoopSets(3), Math.ceil((width + Math.max(...sizes) + gap) / setWidth)))
+        let start = horizontalPadding
+        this.itemPositions = []
+        this.itemSizes = []
+        for (let index = 0; index < this.items.length; index++) {
+            const size = sizes[index % sizes.length]
             this.itemPositions.push(start)
             this.itemSizes.push(size)
             start += size + gap
         }
 
-        const trackWidth = Math.max(width, start - gap + horizontalPadding)
-        this.maxScroll = Math.max(0, trackWidth - width)
-        this.snapPositions = this.itemPositions.map(position => clamp(position - horizontalPadding, 0, this.maxScroll))
+        const cycle = start - horizontalPadding
+        let trackWidth: number
+        if (this.looping) {
+            this.applyLoopRange(cycle, this.itemPositions.map(position => position - horizontalPadding))
+            // Inset by the gap rather than the padding, so the previous item ends at the edge instead of showing a sliver.
+            this.itemPositions = this.snapPositions.map(position => position + gap)
+            trackWidth = this.maxScroll + width
+        }
+        else {
+            trackWidth = Math.max(width, start - gap + horizontalPadding)
+            this.maxScroll = Math.max(0, trackWidth - width)
+            this.snapPositions = this.itemPositions.map(position => clamp(position - horizontalPadding, 0, this.maxScroll))
+        }
+        this.trackSize = trackWidth
         this.track.style.inlineSize = `${trackWidth}px`
         this.track.style.blockSize = '100%'
         this.track.style.minBlockSize = '0'
@@ -957,7 +1232,7 @@ export class NTCarouselElement extends HTMLElement {
         if (!key || !state) {
             return
         }
-        if (state.expiresAt < performance.now() || (this.items.length > 0 && state.itemCount !== this.items.length)) {
+        if (state.expiresAt < performance.now() || (this.sourceItems.length > 0 && state.itemCount !== this.sourceItems.length)) {
             transferredInteractions.delete(key)
             return
         }
@@ -980,7 +1255,7 @@ export class NTCarouselElement extends HTMLElement {
             autoPlayUserPaused: preserveAutoPlayPause,
             dragState: this.dragState ? { ...this.dragState } : null,
             expiresAt: performance.now() + interactionTransferLifetime,
-            itemCount: this.items.length,
+            itemCount: this.sourceItems.length,
             logicalScroll: this.lastLogicalScroll
         }
     }
@@ -1022,6 +1297,10 @@ export class NTCarouselElement extends HTMLElement {
         const width = this.viewport.clientWidth
         const scroll = this.getLogicalScroll()
         const physicalScroll = this.isRtl ? this.maxScroll - scroll : scroll
+        if (this.looping) {
+            this.renderLoopedContainedItems(scroll, physicalScroll, width)
+            return
+        }
         let lowerState = this.reducedMotion ? this.findNearestIndex(scroll) : 0
         if (!this.reducedMotion) {
             for (let index = 1; index < this.snapPositions.length && this.snapPositions[index] <= scroll; index++) {
@@ -1042,22 +1321,53 @@ export class NTCarouselElement extends HTMLElement {
             const lower = this.getContainedGeometryForState(index, lowerState, width)
             const upper = this.getContainedGeometryForState(index, upperState, width)
             const geometry = this.interpolateContainedGeometry(lower, upper, stateProgress)
-            const physicalStart = this.isRtl ? width - geometry.start - geometry.size : geometry.start
-            const maskOffset = (this.containedLayout.largestSize - geometry.size) / 2
-            const physicalHostStart = this.isRtl ? physicalStart - maskOffset : geometry.start - maskOffset
-            const visible = geometry.start + geometry.size > 0 && geometry.start < width
-            item.style.visibility = visible ? 'visible' : 'hidden'
-            if (visible) {
-                item.removeAttribute('aria-hidden')
-            }
-            else {
-                item.setAttribute('aria-hidden', 'true')
-            }
-            item.style.transform = visible ? `translate3d(${physicalScroll + physicalHostStart}px, 0, 0)` : 'translate3d(0, 0, 0)'
-            item.style.setProperty('--nt-carousel-mask-offset', `${maskOffset}px`)
-            item.style.setProperty('--nt-carousel-mask-width', `${geometry.size}px`)
-            this.updateParallax(item, physicalStart, geometry.size, width)
+            this.placeContainedItem(item, geometry, physicalScroll, width)
         }
+    }
+
+    // In a loop every state looks like the first: each item takes the keyline slot of its distance from the leading item, wrapped
+    // around the cycle, and moves one slot toward the start as the carousel advances.
+    private renderLoopedContainedItems(scroll: number, physicalScroll: number, width: number): void {
+        const layout = this.containedLayout!
+        const count = this.items.length
+        const statePosition = scroll / layout.step
+        const lowerState = this.reducedMotion ? Math.round(statePosition) : Math.floor(statePosition)
+        const progress = statePosition - lowerState
+        const firstSlot = layout.minimumKeyline - 1
+        const slotGeometry = (slot: number): ItemGeometry => !this.reducedMotion && this.layout === 'multi-browse'
+            ? this.getStateGeometry(slot, layout.states[0], layout.containerSize, layout.smallSize)
+            : this.getIntegerGeometry(slot, layout)
+        for (let index = 0; index < count; index++) {
+            const slot = wrapIndex(index - lowerState - firstSlot, count) + firstSlot
+            const geometry = this.reducedMotion
+                ? slotGeometry(slot)
+                : this.interpolateContainedGeometry(slotGeometry(slot), slotGeometry(slot - 1), progress)
+            this.placeContainedItem(this.items[index], geometry, physicalScroll, width)
+        }
+    }
+
+    private placeContainedItem(item: HTMLElement, geometry: ItemGeometry, physicalScroll: number, width: number): void {
+        const layout = this.containedLayout!
+        const physicalStart = this.isRtl ? width - geometry.start - geometry.size : geometry.start
+        const maskOffset = (layout.largestSize - geometry.size) / 2
+        const physicalHostStart = this.isRtl ? physicalStart - maskOffset : geometry.start - maskOffset
+        const visible = geometry.start + geometry.size > 0 && geometry.start < width
+        item.style.visibility = visible ? 'visible' : 'hidden'
+        if (visible) {
+            item.removeAttribute('aria-hidden')
+        }
+        else {
+            item.setAttribute('aria-hidden', 'true')
+        }
+        item.style.transform = visible ? `translate3d(${physicalScroll + physicalHostStart}px, 0, 0)` : 'translate3d(0, 0, 0)'
+        item.style.setProperty('--nt-carousel-mask-offset', `${maskOffset}px`)
+        item.style.setProperty('--nt-carousel-mask-width', `${geometry.size}px`)
+        this.updateParallax(item, physicalStart, geometry.size, width)
+    }
+
+    // The copy of a looping item's position nearest the given viewport center.
+    private getLoopedPosition(position: number, size: number, center: number): number {
+        return position + (Math.round((center - position - (size / 2)) / this.loopCycle) * this.loopCycle)
     }
 
     private getContainedGeometryForState(itemIndex: number, state: number, width: number): ItemGeometry {
@@ -1159,7 +1469,11 @@ export class NTCarouselElement extends HTMLElement {
         const scroll = this.getLogicalScroll()
         for (let index = 0; index < this.items.length; index++) {
             const item = this.items[index]
-            const start = this.itemPositions[index]
+            let start = this.itemPositions[index]
+            if (this.looping) {
+                start = this.getLoopedPosition(start, height, scroll + (height / 2))
+                item.style.transform = `translate3d(0, ${start}px, 0)`
+            }
             const screenStart = start - scroll
             const visible = screenStart + height > -64 && screenStart < height + 64
             item.style.visibility = visible ? 'visible' : 'hidden'
@@ -1195,8 +1509,13 @@ export class NTCarouselElement extends HTMLElement {
         const scroll = this.getLogicalScroll()
         for (let index = 0; index < this.items.length; index++) {
             const item = this.items[index]
-            const logicalStart = this.itemPositions[index]
             const size = this.itemSizes[index]
+            let logicalStart = this.itemPositions[index]
+            if (this.looping) {
+                logicalStart = this.getLoopedPosition(logicalStart, size, scroll + (width / 2))
+                const physicalStart = this.isRtl ? this.trackSize - logicalStart - size : logicalStart
+                item.style.transform = `translate3d(${physicalStart}px, 0, 0)`
+            }
             const screenStart = logicalStart - scroll
             const physicalScreenStart = this.isRtl ? width - screenStart - size : screenStart
             const normalized = clamp(((physicalScreenStart + (size / 2)) / width - 0.5) * 2, -1, 1)
@@ -1204,14 +1523,23 @@ export class NTCarouselElement extends HTMLElement {
         }
     }
 
-    private scheduleAutoPlay(): void {
+    private scheduleAutoPlay(delay?: number): void {
         this.clearAutoPlayTimer()
-        if (this.autoPlayIntervalMs == null || this.autoPlayUserPaused || this.hovering || this.dragState || document.hidden || this.items.length < 2) {
+        if (this.autoPlayIntervalMs == null || this.autoPlayUserPaused || this.hovering || this.holdPointerId != null || this.dragState || document.hidden || this.sourceItems.length < 2) {
             return
         }
 
+        const wait = clamp(delay ?? this.autoPlayIntervalMs, 0, this.autoPlayIntervalMs)
+        this.autoPlayDueAt = performance.now() + wait
+        this.indicators?.setAttribute('data-autoplay-running', '')
         this.autoPlayTimer = window.setTimeout(() => {
-            this.autoPlayTimer = null
+            this.clearAutoPlayTimer()
+            if (this.looping) {
+                const next = wrapIndex(this.activeIndex + 1, this.items.length)
+                this.animateToIndex(next, false, 0, this.getLoopSnap(next, this.getLogicalScroll(), 1))
+                return
+            }
+
             const currentPosition = this.snapPositions[this.activeIndex] ?? this.getLogicalScroll()
             let nextIndex = this.activeIndex + 1
             while (nextIndex < this.snapPositions.length && this.snapPositions[nextIndex] <= currentPosition + 0.5) {
@@ -1224,7 +1552,8 @@ export class NTCarouselElement extends HTMLElement {
             }
 
             this.animateToIndex(nextIndex)
-        }, this.autoPlayIntervalMs)
+        }, wait)
+        this.restartIndicatorProgress()
     }
 
     private scheduleRender(): void {
@@ -1290,13 +1619,119 @@ export class NTCarouselElement extends HTMLElement {
     }
 
     private updateTabStops(activeIndex: number): void {
+        const active = activeIndex % Math.max(1, this.sourceItems.length)
         for (let index = 0; index < this.items.length; index++) {
-            this.items[index].tabIndex = index === activeIndex ? 0 : -1
+            this.items[index].tabIndex = index === active ? 0 : -1
         }
+        this.updateIndicators(active)
+    }
+
+    private getIndicatorButton(target: EventTarget | null): HTMLButtonElement | null {
+        const button = (target as Element | null)?.closest?.<HTMLButtonElement>('[data-carousel-indicator]') ?? null
+        return button && button.parentElement === this.indicators ? button : null
+    }
+
+    private getIndicatorIndex(target: EventTarget | null): number | null {
+        const button = this.getIndicatorButton(target)
+        return button ? Number(button.dataset.index) : null
+    }
+
+    // Time already spent on the current item: from the running interval, or from a hold on this item.
+    private getAutoPlayElapsed(): number {
+        const interval = this.autoPlayIntervalMs ?? 0
+        if (this.autoPlayTimer != null) {
+            return clamp(interval - (this.autoPlayDueAt - performance.now()), 0, interval)
+        }
+        return this.heldIndex === this.activeIndex && this.heldRemaining != null ? interval - this.heldRemaining : 0
+    }
+
+    // Restarts the current dot's progress fill at the time already spent; the fill's CSS animation runs while rotation does.
+    private restartIndicatorProgress(): void {
+        const elapsed = this.getAutoPlayElapsed()
+        const fill = this.indicators?.querySelector<HTMLElement>(':scope > [data-active] > .nt-carousel-indicator-dot > .nt-carousel-indicator-progress')
+        if (!fill) {
+            return
+        }
+
+        fill.style.animation = 'none'
+        void fill.offsetWidth
+        fill.style.removeProperty('animation')
+        fill.style.animationDelay = `${-elapsed}ms`
+    }
+
+    private setIndicators(indicators: HTMLElement | null): void {
+        if (indicators === this.indicators) {
+            return
+        }
+
+        this.indicators?.removeEventListener('click', this.onIndicatorClick)
+        this.indicators?.removeEventListener('pointerdown', this.onIndicatorPointerDown)
+        this.indicators?.removeEventListener('pointerup', this.onIndicatorPointerUp)
+        this.indicators?.removeEventListener('pointercancel', this.onIndicatorPointerUp)
+        this.indicators?.removeEventListener('lostpointercapture', this.onIndicatorPointerUp)
+        this.indicators = indicators
+        this.indicatorActive = -1
+        this.holdPointerId = null
+        indicators?.addEventListener('click', this.onIndicatorClick)
+        indicators?.addEventListener('pointerdown', this.onIndicatorPointerDown)
+        indicators?.addEventListener('pointerup', this.onIndicatorPointerUp)
+        indicators?.addEventListener('pointercancel', this.onIndicatorPointerUp)
+        indicators?.addEventListener('lostpointercapture', this.onIndicatorPointerUp)
+        this.updateIndicators(this.activeIndex)
+    }
+
+    private updateIndicators(activeIndex: number): void {
+        const indicators = this.indicators
+        if (!indicators) {
+            return
+        }
+
+        const count = this.sourceItems.length
+        if (indicators.children.length !== count) {
+            indicators.replaceChildren(...this.sourceItems.map((_, index) => {
+                const button = document.createElement('button')
+                button.type = 'button'
+                button.tabIndex = -1
+                button.className = 'nt-carousel-indicator'
+                button.dataset.carouselIndicator = ''
+                button.dataset.index = String(index)
+                button.setAttribute('aria-label', `Show item ${index + 1} of ${count}`)
+                button.innerHTML = '<span class="nt-carousel-indicator-dot"><span class="nt-carousel-indicator-progress"></span></span>'
+                return button
+            }))
+            this.indicatorActive = -1
+        }
+
+        if (this.autoPlayIntervalMs == null) {
+            indicators.removeAttribute('data-autoplay')
+        }
+        else {
+            indicators.setAttribute('data-autoplay', '')
+            indicators.style.setProperty('--nt-carousel-autoplay-duration', `${this.autoPlayIntervalMs}ms`)
+        }
+
+        indicators.toggleAttribute('data-autoplay-running', this.autoPlayTimer != null)
+        if (activeIndex === this.indicatorActive) {
+            return
+        }
+
+        this.indicatorActive = activeIndex
+        for (const button of Array.from(indicators.children)) {
+            const active = Number((button as HTMLElement).dataset.index) === activeIndex
+            button.toggleAttribute('data-active', active)
+            if (active) {
+                button.setAttribute('aria-current', 'true')
+            }
+            else {
+                button.removeAttribute('aria-current')
+                button.removeAttribute('data-held')
+            }
+        }
+        this.restartIndicatorProgress()
     }
 
     private updateItemLabels(): void {
-        const count = this.items.length
+        const count = this.sourceItems.length
         for (let index = 0; index < count; index++) {
             const item = this.items[index]
             const baseLabel = item.dataset.carouselAriaLabel ?? item.getAttribute('aria-label') ?? 'Item'

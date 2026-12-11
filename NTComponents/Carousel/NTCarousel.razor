@@ -13,6 +13,8 @@
                    data-layout="@LayoutName"
                    data-allow-dragging="@(AllowDragging ? "true" : "false")"
                    data-snap="@(EnableSnapping ? "true" : "false")"
+                   data-loop="@(Loop ? "true" : "false")"
+                   data-pause-on-hover="@(PauseOnHover.HasValue ? (PauseOnHover.Value ? "true" : "false") : null)"
                    data-auto-play-interval="@(AutoPlayInterval?.ToString(CultureInfo.InvariantCulture))"
                    data-max-large-width="@(MaxLargeItemWidth?.ToString(CultureInfo.InvariantCulture))"
                    data-preferred-item-width="@PreferredItemWidth.ToString(CultureInfo.InvariantCulture)"
@@ -27,6 +29,10 @@
                 @ChildContent
             </div>
         </div>
+        @if (ShowIndicators) {
+            @* The page script fills in one dot per item. *@
+            <div class="nt-carousel-indicators" data-carousel-indicators role="group" aria-label="@($"{AriaLabel} items")"></div>
+        }
     </nt-carousel>
 </CascadingValue>
 @PageScript

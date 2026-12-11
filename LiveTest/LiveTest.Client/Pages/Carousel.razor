@@ -32,6 +32,8 @@
                                       Appearance="@example.Appearance"
                                       ItemHeight="@example.Height"
                                       AutoPlayInterval="@example.AutoPlayInterval"
+                                      ShowIndicators="@example.ShowIndicators"
+                                      Loop="@example.Loop"
                                       style="@example.Style"
                                       OnIndexChanged="@(index => SetStatus(example.Id, index))">
                 @foreach (var item in ItemsFor(example)) {
@@ -106,6 +108,8 @@
         new("hero", "Hero", "One dominant item and a small trailing preview advance one item at a time.", NTComponents.CarouselAppearance.Hero, 300),
         new("center-hero", "Center-aligned hero", "The active item is centered between leading and trailing preview keylines.", NTComponents.CarouselAppearance.CenterAlignedHero, 300),
         new("autoplay", "Accessible autoplay", "Focus pauses rotation permanently until the visible Start rotation control is used.", NTComponents.CarouselAppearance.MultiBrowse, 240, 4),
+        new("indicators", "Indicator dots", "The current dot fills until the next item. Holding it or the carousel pauses rotation; hovering doesn't.", NTComponents.CarouselAppearance.Hero, 300, 4, ShowIndicators: true),
+        new("loop", "Endless loop", "The first item follows the last in both directions: drag, swipe, arrow keys, dots, and autoplay all keep going.", NTComponents.CarouselAppearance.MultiBrowse, 240, 4, ShowIndicators: true, Loop: true),
         new("full-screen", "Full-screen", "Edge-to-edge portrait items scroll vertically with a 16px gap.", NTComponents.CarouselAppearance.FullScreen, 640, null, "--nt-carousel-fullscreen-height:640px")
     ];
 
@@ -128,5 +132,5 @@
     }
 
     private sealed record CarouselDemoItem(string Title, string SupportingText, string ImageUrl, double AspectRatio);
-    private sealed record CarouselExample(string Id, string Title, string Description, NTComponents.CarouselAppearance Appearance, int Height, double? AutoPlayInterval = null, string? Style = null);
+    private sealed record CarouselExample(string Id, string Title, string Description, NTComponents.CarouselAppearance Appearance, int Height, double? AutoPlayInterval = null, string? Style = null, bool ShowIndicators = false, bool Loop = false);
 }

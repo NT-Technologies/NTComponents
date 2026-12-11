@@ -36,12 +36,13 @@ describe('NTCarousel', () => {
     jest.restoreAllMocks();
   });
 
-  function createCarousel({ count = 6, height = 240, layout = 'multi-browse', rtl = false, snapping = true, width = 390, aspectRatios = [], label = `Test carousel ${++carouselCount}` } = {}) {
+  function createCarousel({ count = 6, height = 240, layout = 'multi-browse', loop = false, rtl = false, snapping = true, width = 390, aspectRatios = [], label = `Test carousel ${++carouselCount}` } = {}) {
     const carousel = document.createElement('nt-carousel');
     carousel.setAttribute('aria-label', label);
     carousel.dataset.layout = layout;
     carousel.dataset.allowDragging = 'true';
     carousel.dataset.snap = snapping ? 'true' : 'false';
+    if (loop) carousel.dataset.loop = 'true';
     if (rtl) carousel.style.direction = 'rtl';
 
     const viewport = document.createElement('div');
@@ -247,6 +248,134 @@ describe('NTCarousel', () => {
     expect(lastStart + maskWidth(items.at(-1))).toBeCloseTo(viewport.clientWidth - 16);
   });
 
+  describe('loop', () => {
+    const translate = (item, axis = 0) => Number.parseFloat(item.style.transform.match(/translate3d\(([-\d.]+)(?:px)?, ([-\d.]+)/)[axis + 1]);
+
+    test('multi-browse puts the first item after the last and squashes the last item out at the start', () => {
+      const { carousel, items, viewport } = createCarousel({ loop: true });
+      const step = carousel.containedLayout.step;
+      const middle = carousel.snapPositions[0];
+
+      expect(carousel.looping).toBe(true);
+      expect(carousel.snapPositions).toEqual(items.map((_, index) => middle + (index * step)));
+      expect(viewport.scrollLeft).toBe(middle);
+      expect(items[5].style.visibility).toBe('hidden');
+
+      viewport.scrollLeft = carousel.snapPositions[5];
+      carousel.renderItems();
+      expect(screenMaskStart(items[5], viewport)).toBeCloseTo(16);
+      expect(items[0].style.visibility).toBe('visible');
+      expect(screenMaskStart(items[0], viewport)).toBeCloseTo(16 + maskWidth(items[5]) + 8);
+
+      viewport.scrollLeft = middle - (step / 2);
+      carousel.renderItems();
+      expect(items[5].style.visibility).toBe('visible');
+      expect(screenMaskStart(items[5], viewport)).toBeCloseTo(0);
+      expect(maskWidth(items[5])).toBeLessThan(maskWidth(items[0]));
+    });
+
+    test('arrows, autoplay, and settling move to the nearest copy in the right direction', async () => {
+      mediaQuery.matches = true;
+      const { carousel, dotNetRef, items, viewport } = createCarousel({ layout: 'hero', loop: true });
+      const start = viewport.scrollLeft;
+      const step = carousel.containedLayout.step;
+      items[0].focus();
+
+      items[0].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft' }));
+      await Promise.resolve();
+      expect(carousel.activeIndex).toBe(5);
+      expect(viewport.scrollLeft).toBeCloseTo(start - step);
+      expect(document.activeElement).toBe(items[5]);
+      expect(dotNetRef.invokeMethodAsync).toHaveBeenCalledWith('NotifyIndexChangedAsync', 5);
+
+      items[5].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+      expect(carousel.activeIndex).toBe(0);
+      expect(viewport.scrollLeft).toBeCloseTo(start);
+
+      expect(carousel.getLoopSnap(0, carousel.snapPositions[5], 1)).toBeCloseTo(carousel.snapPositions[5] + step);
+      expect(carousel.findNearestSnap(carousel.snapPositions[5] + step - 10)).toEqual({ index: 0, position: carousel.snapPositions[5] + step });
+    });
+
+    test('settling far from the middle recenters by whole cycles without changing what shows', () => {
+      const { carousel, items, viewport } = createCarousel({ loop: true });
+      const far = carousel.snapPositions[2] + (carousel.loopCycle * Math.ceil(10000 / carousel.loopCycle));
+      viewport.scrollLeft = far;
+      carousel.renderItems();
+      const widths = items.map(maskWidth);
+      const starts = items.filter(item => item.style.visibility === 'visible').map(item => screenMaskStart(item, viewport));
+
+      carousel.finishSettlement(2);
+
+      expect(viewport.scrollLeft).toBeCloseTo(carousel.snapPositions[2]);
+      expect(items.map(maskWidth)).toEqual(widths);
+      expect(items.filter(item => item.style.visibility === 'visible').map(item => screenMaskStart(item, viewport))).toEqual(starts);
+      expect(carousel.activeIndex).toBe(2);
+    });
+
+    test('two items loop through inert copies and settle back on the real items', async () => {
+      mediaQuery.matches = true;
+      const { carousel, items, track, viewport } = createCarousel({ count: 2, layout: 'hero', loop: true });
+      const copies = [...track.querySelectorAll('[data-carousel-copy]')];
+
+      expect(carousel.looping).toBe(true);
+      expect(copies.length).toBeGreaterThan(0);
+      expect(copies.length % 2).toBe(0);
+      expect(carousel.querySelectorAll('[data-carousel-copy] [id]')).toHaveLength(0);
+      expect(copies.every(copy => copy.inert && copy.getAttribute('aria-hidden') === 'true')).toBe(true);
+      expect(screenMaskStart(items[1], viewport)).toBeGreaterThan(screenMaskStart(items[0], viewport));
+
+      const start = viewport.scrollLeft;
+      const firstStart = screenMaskStart(items[0], viewport);
+      items[0].focus();
+      items[0].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+      items[1].dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+      await Promise.resolve();
+
+      expect(carousel.activeIndex).toBe(0);
+      expect(document.activeElement).toBe(items[0]);
+      expect(items[0].tabIndex).toBe(0);
+      expect(copies.every(copy => copy.tabIndex === -1)).toBe(true);
+      expect(screenMaskStart(items[0], viewport)).toBeCloseTo(firstStart);
+      expect(screenMaskStart(items[1], viewport)).toBeGreaterThan(screenMaskStart(items[0], viewport));
+      expect(viewport.scrollLeft).toBeCloseTo(start);
+
+      carousel.update();
+      expect(track.querySelectorAll('[data-carousel-copy]')).toHaveLength(copies.length);
+    });
+
+    test('a two-item multi-browse loop keeps its shape when the page script runs again', () => {
+      const { carousel, items, track } = createCarousel({ count: 2, loop: true });
+      const shape = () => [track.querySelectorAll('[data-carousel-copy]').length, carousel.containedLayout.focalCount, ...items.map(maskWidth)];
+      const initial = shape();
+
+      carousel.update();
+      expect(shape()).toEqual(initial);
+      carousel.layoutCarousel();
+      expect(shape()).toEqual(initial);
+    });
+
+    test('one item does not loop', () => {
+      const { carousel, track } = createCarousel({ count: 1, layout: 'hero', loop: true });
+
+      expect(carousel.looping).toBe(false);
+      expect(track.querySelectorAll('[data-carousel-copy]')).toHaveLength(0);
+    });
+
+    test('uncontained and full-screen layouts place the first item after the last', () => {
+      const row = createCarousel({ count: 6, layout: 'uncontained', loop: true });
+      row.viewport.scrollLeft = row.carousel.snapPositions[5];
+      row.carousel.renderItems();
+      expect(row.carousel.looping).toBe(true);
+      expect(translate(row.items[0])).toBeCloseTo(translate(row.items[5]) + Number.parseFloat(row.items[5].style.inlineSize) + 8);
+
+      const column = createCarousel({ count: 3, height: 500, layout: 'full-screen', loop: true, width: 320 });
+      column.viewport.scrollTop = column.carousel.snapPositions[2];
+      column.carousel.renderItems();
+      expect(column.carousel.looping).toBe(true);
+      expect(translate(column.items[0], 1)).toBeCloseTo(translate(column.items[2], 1) + 516);
+    });
+  });
+
   test.each(['hero', 'center-aligned-hero'])('%s end states show no sliver of a further item at either edge', layout => {
     const { carousel, items, viewport } = createCarousel({ layout });
     const width = viewport.clientWidth;
@@ -265,17 +394,19 @@ describe('NTCarousel', () => {
   });
 
   test('the page-script element rendered after the carousel restores the layout an enhanced navigation patch stripped', () => {
-    const { carousel, track } = createCarousel();
+    const { carousel, track, viewport } = createCarousel({ loop: true });
     const pageScript = document.createElement('nt-page-script');
     carousel.after(pageScript);
     const width = track.style.inlineSize;
     track.removeAttribute('style');
     carousel.removeAttribute('data-enhanced');
+    viewport.scrollLeft = 0;
 
     onUpdate(pageScript);
 
     expect(track.style.inlineSize).toBe(width);
     expect(carousel.dataset.enhanced).toBe('true');
+    expect(viewport.scrollLeft).toBe(carousel.snapPositions[0]);
   });
 
   test('applies parallax only to the media layer through a CSS variable', () => {
