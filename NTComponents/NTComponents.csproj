@@ -53,7 +53,8 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" VersionOverride="10.0.0" />
+		<!-- 10.0.16 is the first release whose Microsoft.Extensions.Validation fixes GHSA-rqwp-67g9-2w53. -->
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" VersionOverride="10.0.16" />
 		<PackageReference Include="Microsoft.AspNetCore.Components.Authorization" VersionOverride="10.0.0" />
 	</ItemGroup>
 
