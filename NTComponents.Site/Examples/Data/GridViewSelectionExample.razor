@@ -1,0 +1,23 @@
+<div style="display: flex; flex-direction: column; block-size: 420px;">
+    <NTGridView TItem="Album"
+                Items="_albums"
+                AriaLabel="Choose albums to download"
+                CardVariant="NTCardVariant.Elevated"
+                MinItemWidth="180px"
+                SelectionMode="NTViewSelectionMode.Multiple"
+                @bind-SelectedItems="_selectedAlbums"
+                FullHeight="true">
+        <NTGridItemContent Headline="@context.Item.Title" Subhead="@context.Item.Artist" />
+    </NTGridView>
+</div>
+<p>Selected albums: @(_selectedAlbums.Count == 0 ? "none" : string.Join(", ", _selectedAlbums.Select(album => album.Title)))</p>
+
+@code {
+    private static readonly IReadOnlyList<Album> _albums = Enumerable.Range(1, 60)
+        .Select(index => new Album($"Album {index}", $"Artist {(index % 7) + 1}"))
+        .ToArray();
+
+    private IReadOnlyCollection<Album> _selectedAlbums = [];
+
+    private sealed record Album(string Title, string Artist);
+}

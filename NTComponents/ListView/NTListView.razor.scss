@@ -1,0 +1,269 @@
+@use 'sass:map';
+@use '../Styles/_Variables/_colors.scss' as colors;
+@use '../Styles/_Variables/_corner-radius.scss' as corners;
+@use '../Styles/_Variables/_elevation.scss' as elevation;
+@use '../Styles/_Variables/_motion.scss' as motion;
+@use '../Styles/_Variables/_typescale.scss' as typescale;
+
+// Material 3 "List - Common" tokens. See specs/NTListView-material3-spec.md.
+$item-min-height: 56px;
+$item-padding-inline: 16px;
+$item-padding-block: 10px;
+$item-gap: 12px;
+$segment-gap: 2px;
+$divider-inset: 16px;
+$target-size: 48px;
+$focus-ring: 3px;
+$hover-opacity: 0.08;
+$focus-opacity: 0.1;
+$pressed-opacity: 0.1;
+$dragged-opacity: 0.16;
+$disabled-opacity: 0.38;
+$disabled-container-opacity: 12%;
+$shape-transition: border-radius motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+
+.nt-list-view {
+    @include typescale.nt-body-large;
+
+    display: block;
+    color: colors.$nt-color-on-surface;
+
+    &.nt-list-view-full-height {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        box-sizing: border-box;
+        block-size: 100%;
+        min-block-size: 0;
+        max-block-size: 100dvh;
+    }
+
+    &.nt-list-view-dragging {
+        cursor: grabbing;
+        user-select: none;
+    }
+}
+
+.nt-list-view-virtualized .nt-list-view-scroll,
+.nt-list-view-full-height .nt-list-view-scroll {
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.nt-list-view-full-height .nt-list-view-scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+}
+
+// Positioned so item offsetTop is measured from the list, which the drag script relies on.
+.nt-list-view-items {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.nt-list-item {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: $item-gap;
+    min-block-size: $item-min-height;
+    padding-inline: $item-padding-inline;
+    color: colors.$nt-color-on-surface;
+    background-color: colors.$nt-color-surface;
+    outline: none;
+    transition: $shape-transition, background-color motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+
+    // State layer.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-color: colors.$nt-color-on-surface;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+    }
+
+    &:focus-visible,
+    &:has(> .nt-list-item-link:focus-visible) {
+        outline: $focus-ring solid colors.$nt-color-secondary;
+        outline-offset: -$focus-ring;
+
+        &::before {
+            opacity: $focus-opacity;
+        }
+    }
+
+    // Material 3 top-aligns items of three lines or 88dp and taller.
+    &:has(> .nt-list-item-body > .nt-list-item-content-three-line) {
+        align-items: flex-start;
+    }
+}
+
+.nt-list-item-interactive:not(.nt-list-item-disabled) {
+    cursor: pointer;
+
+    &:hover::before {
+        opacity: $hover-opacity;
+    }
+
+    &:active::before {
+        opacity: $pressed-opacity;
+    }
+}
+
+.nt-list-item-selected {
+    color: colors.$nt-color-on-secondary-container;
+    background-color: colors.$nt-color-secondary-container;
+
+    // Selected content uses one color so it reads against the selected container.
+    ::deep :is(.nt-list-item-overline, .nt-list-item-supporting, .nt-list-item-leading, .nt-list-item-trailing) {
+        color: colors.$nt-color-on-secondary-container;
+    }
+
+    ::deep .nt-list-view-selection-control {
+        color: colors.$nt-color-primary;
+    }
+}
+
+.nt-list-item-disabled {
+    cursor: default;
+
+    > .nt-list-item-body,
+    > .nt-list-view-drag-handle {
+        opacity: $disabled-opacity;
+    }
+
+    &.nt-list-item-selected {
+        color: colors.$nt-color-on-surface;
+        background-color: color-mix(in srgb, #{colors.$nt-color-on-surface} $disabled-container-opacity, transparent);
+    }
+}
+
+.nt-list-item-body {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding-block: $item-padding-block;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+}
+
+// The whole item is the link target; trailing actions and the drag handle sit above it.
+.nt-list-item-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+
+.nt-list-view-drag-handle {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: $target-size;
+    block-size: $target-size;
+    margin-inline-end: -($target-size - 24px) * 0.5;
+    color: colors.$nt-color-on-surface-variant;
+    cursor: grab;
+    touch-action: none;
+}
+
+.nt-list-item-dragged {
+    z-index: 3;
+    box-shadow: map.get(elevation.$nt-elevation-shadows, 3);
+
+    &::before {
+        opacity: $dragged-opacity;
+    }
+}
+
+.nt-list-view-dragging .nt-list-item:not(.nt-list-item-dragged) {
+    transition: transform motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+}
+
+.nt-list-view-settling .nt-list-item {
+    transition: none;
+}
+
+.nt-list-view-dividers .nt-list-item:not(.nt-list-item-last)::after {
+    content: '';
+    position: absolute;
+    inset-inline: $divider-inset;
+    inset-block-end: 0;
+    block-size: 1px;
+    background-color: colors.$nt-color-outline-variant;
+    pointer-events: none;
+}
+
+// Segmented items are separate containers: 4dp inner corners, 16dp group corners, 12dp while interacting, 16dp when selected.
+.nt-list-view-segmented .nt-list-item {
+    margin-block-end: $segment-gap;
+    border-radius: corners.$nt-corner-radius-extra-small;
+    background-color: colors.$nt-color-surface-bright;
+
+    &.nt-list-item-first {
+        border-start-start-radius: corners.$nt-corner-radius-large;
+        border-start-end-radius: corners.$nt-corner-radius-large;
+    }
+
+    &.nt-list-item-last {
+        margin-block-end: 0;
+        border-end-start-radius: corners.$nt-corner-radius-large;
+        border-end-end-radius: corners.$nt-corner-radius-large;
+    }
+
+    &.nt-list-item-interactive:not(.nt-list-item-disabled):is(:hover, :active, :focus-visible, :has(> .nt-list-item-link:focus-visible)),
+    &:focus-visible,
+    &.nt-list-item-dragged {
+        border-radius: corners.$nt-corner-radius-medium;
+    }
+
+    &.nt-list-item-selected {
+        border-radius: corners.$nt-corner-radius-large;
+
+        &:not(.nt-list-item-disabled) {
+            background-color: colors.$nt-color-secondary-container;
+        }
+    }
+}
+
+.nt-list-item-placeholder {
+    ::deep .nt-skeleton {
+        position: absolute;
+        inset: 4px $item-padding-inline;
+        inline-size: auto;
+        block-size: auto;
+    }
+}
+
+.nt-list-view-empty {
+    padding: $item-padding-inline;
+    color: colors.$nt-color-on-surface-variant;
+    text-align: center;
+}
+
+.nt-list-view-live {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nt-list-item,
+    .nt-list-item::before,
+    .nt-list-view-dragging .nt-list-item:not(.nt-list-item-dragged) {
+        transition: none;
+    }
+}

@@ -6,7 +6,7 @@ using System.Globalization;
 namespace NTComponents;
 
 /// <summary>
-/// Page navigation shared by <see cref="NTDataGrid{TItem}" /> and other paged views: first, previous, numbered, next, and last
+/// Page navigation shared by <see cref="NTDataGrid{TItem}" /> and <see cref="NTListView{TItem}" />: first, previous, numbered, next, and last
 /// page links, a page dropdown below the large breakpoint, and an optional page-size picker.
 /// </summary>
 /// <remarks>

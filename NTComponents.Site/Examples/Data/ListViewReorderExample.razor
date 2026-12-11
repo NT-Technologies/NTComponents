@@ -1,0 +1,21 @@
+<NTListView TItem="Chore"
+            Items="_chores"
+            AriaLabel="Weekly chores"
+            AllowReorder="true"
+            OnItemMoved="args => args.ApplyTo(_chores)"
+        ShowDividers="true">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Due" />
+</NTListView>
+<p>Drag an item by its handle, or focus it and press Alt+Up or Alt+Down to move it. Keep the new order in the handler so it survives the next load.</p>
+
+@code {
+    private readonly List<Chore> _chores = [
+        new Chore("Water the plants", "Every Tuesday"),
+        new Chore("Pay the internet bill", "Before the 15th"),
+        new Chore("Sort the recycling", "Every Friday"),
+        new Chore("Clean the kitchen", "Every Sunday")
+    ];
+
+    private sealed record Chore(string Name, string Due);
+}

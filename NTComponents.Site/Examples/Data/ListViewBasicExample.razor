@@ -1,0 +1,20 @@
+<NTListView TItem="Contact"
+            Items="_contacts"
+            AriaLabel="Contacts"
+            ShowDividers="true">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Email"
+                       LeadingAvatar="@context.Item.Initials"
+                       TrailingText="@context.Item.LastContact" />
+</NTListView>
+
+@code {
+    private static readonly IReadOnlyList<Contact> _contacts = [
+        new Contact("Ada Lovelace", "ada@example.com", "AL", "Today"),
+        new Contact("Grace Hopper", "grace@example.com", "GH", "Yesterday"),
+        new Contact("Linus Torvalds", "linus@example.com", "LT", "Mon"),
+        new Contact("Margaret Hamilton", "margaret@example.com", "MH", "Last week")
+    ];
+
+    private sealed record Contact(string Name, string Email, string Initials, string LastContact);
+}

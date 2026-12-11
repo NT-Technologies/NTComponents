@@ -1,0 +1,35 @@
+<NTListView TItem="Contact"
+            Items="_contacts"
+            AriaLabel="Open a contact"
+            ItemHref="ContactHref">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Email"
+                       LeadingAvatar="@context.Item.Initials" />
+</NTListView>
+
+<NTListView TItem="Contact"
+            Items="_contacts"
+            AriaLabel="Preview a contact"
+            OnItemClicked="ContactClicked">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Email"
+                       LeadingAvatar="@context.Item.Initials" />
+</NTListView>
+<p>Last activated: @(_lastActivated ?? "nothing yet")</p>
+
+@code {
+    private static readonly IReadOnlyList<Contact> _contacts = [
+        new Contact("Ada Lovelace", "ada@example.com", "AL"),
+        new Contact("Grace Hopper", "grace@example.com", "GH"),
+        new Contact("Linus Torvalds", "linus@example.com", "LT")
+    ];
+
+    private string? _lastActivated;
+
+    // A real link would point at a record page; the fragment keeps this example on the same page.
+    private static string ContactHref(Contact contact) => $"#contact-{contact.Initials}";
+
+    private void ContactClicked(Contact contact) => _lastActivated = contact.Name;
+
+    private sealed record Contact(string Name, string Email, string Initials);
+}

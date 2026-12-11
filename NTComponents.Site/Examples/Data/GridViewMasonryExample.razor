@@ -1,0 +1,31 @@
+<div style="display: flex; flex-direction: column; block-size: 560px;">
+    <NTGridView TItem="Pin"
+                Items="_pins"
+                AriaLabel="Saved ideas"
+                Layout="NTGridViewLayout.Masonry"
+                MinItemWidth="200px"
+                FullHeight="true">
+        <NTGridItemContent Headline="@context.Item.Title" SupportingText="@context.Item.Note" SupportingTextMaxLines="3">
+            <Media>
+                <div style="display: grid; place-items: center; aspect-ratio: @context.Item.AspectRatio; background: var(--nt-color-secondary-container); color: var(--nt-color-on-secondary-container);">
+                    <MaterialIcon Icon="@MaterialIcon.Image" />
+                </div>
+            </Media>
+        </NTGridItemContent>
+    </NTGridView>
+</div>
+
+@code {
+    private static readonly string[] _aspectRatios = ["3 / 4", "1 / 1", "16 / 9", "2 / 3", "4 / 3"];
+    private static readonly string[] _notes = [
+        "Short note.",
+        "A longer note that wraps onto a second line in most columns.",
+        "The longest note of the set, long enough to fill all three lines the card allows before it trims the rest of the text."
+    ];
+
+    private static readonly IReadOnlyList<Pin> _pins = Enumerable.Range(1, 40)
+        .Select(index => new Pin($"Idea {index}", _notes[index % _notes.Length], _aspectRatios[index % _aspectRatios.Length]))
+        .ToArray();
+
+    private sealed record Pin(string Title, string Note, string AspectRatio);
+}

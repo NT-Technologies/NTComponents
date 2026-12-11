@@ -1,0 +1,24 @@
+<NTListView TItem="Entry"
+            ItemsProvider="LoadEntriesAsync"
+            AriaLabel="Ten thousand entries"
+            Virtualize="true"
+            ShowDividers="true">
+    <NTListItemContent Headline="@context.Item.Headline"
+                       SupportingText="@context.Item.Detail"
+                       TrailingText="@context.Item.Code" />
+</NTListView>
+
+@code {
+    private static readonly Entry[] _entries = Enumerable.Range(1, 10_000)
+        .Select(index => new Entry($"Entry {index:N0}", $"Generated detail for entry {index:N0}", $"E-{index:00000}"))
+        .ToArray();
+
+    // A real provider would query a database or API for the requested window.
+    private static async ValueTask<NTItemsProviderResult<Entry>> LoadEntriesAsync(NTViewItemsProviderRequest request) {
+        await Task.Delay(100, request.CancellationToken);
+        var page = _entries.Skip(request.StartIndex).Take(request.Count ?? 20).ToArray();
+        return new NTItemsProviderResult<Entry>(page, _entries.Length);
+    }
+
+    private sealed record Entry(string Headline, string Detail, string Code);
+}

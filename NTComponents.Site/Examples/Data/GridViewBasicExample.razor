@@ -1,0 +1,42 @@
+<div style="display: flex; flex-direction: column; block-size: 520px;">
+    <NTGridView TItem="Place"
+                ItemsProvider="LoadPlacesAsync"
+                AriaLabel="Places to visit"
+                FullHeight="true">
+        <NTGridItemContent Headline="@context.Item.Name"
+                           LeadingAvatar="@context.Item.Region[..1]"
+                           Subhead="@context.Item.Region"
+                           SupportingText="@context.Item.Description">
+            <Trailing>
+                <NTIconButton Icon="MaterialIcon.MoreVert" AriaLabel="@($"More options for {context.Item.Name}")" />
+            </Trailing>
+            <Media>
+                <div style="display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--nt-color-tertiary-container); color: var(--nt-color-on-tertiary-container);">
+                    <MaterialIcon Icon="@context.Item.Icon" />
+                </div>
+            </Media>
+            <Actions>
+                <NTButton Variant="NTButtonVariant.Outlined" Label="Share" />
+                <NTButton Variant="NTButtonVariant.Filled" Label="Save" />
+            </Actions>
+        </NTGridItemContent>
+    </NTGridView>
+</div>
+
+@code {
+    private static readonly MaterialIcon[] _icons = [MaterialIcon.Landscape, MaterialIcon.Park, MaterialIcon.Water, MaterialIcon.LocationCity, MaterialIcon.Forest, MaterialIcon.BeachAccess];
+    private static readonly string[] _regions = ["North coast", "High desert", "River valley", "Old town", "Pine ridge", "South bay"];
+
+    private static readonly Place[] _places = Enumerable.Range(1, 300)
+        .Select(index => new Place($"Place {index}", _regions[index % _regions.Length], $"A short description of place {index}, written to wrap onto a second line in narrow cards.", _icons[index % _icons.Length]))
+        .ToArray();
+
+    // A real provider would query a database or API for the requested items.
+    private static async ValueTask<NTItemsProviderResult<Place>> LoadPlacesAsync(NTViewItemsProviderRequest request) {
+        await Task.Delay(300, request.CancellationToken);
+        var items = _places.Skip(request.StartIndex).Take(request.Count ?? 24).ToArray();
+        return new NTItemsProviderResult<Place>(items, _places.Length);
+    }
+
+    private sealed record Place(string Name, string Region, string Description, MaterialIcon Icon);
+}

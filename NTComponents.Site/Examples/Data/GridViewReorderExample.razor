@@ -1,0 +1,26 @@
+<div style="display: flex; flex-direction: column; block-size: 420px;">
+    <NTGridView TItem="Board"
+                Items="_boards"
+                AriaLabel="Boards"
+                CardVariant="NTCardVariant.Outlined"
+                AllowReorder="true"
+                OnItemMoved="args => args.ApplyTo(_boards)"
+                FullHeight="true">
+        <NTGridItemContent Headline="@context.Item.Name"
+                           SupportingText="@($"{context.Item.Cards} cards")" />
+    </NTGridView>
+</div>
+<p>Order: @string.Join(", ", _boards.Select(board => board.Name))</p>
+
+@code {
+    private readonly List<Board> _boards = [
+        new Board("Backlog", 42),
+        new Board("Design", 8),
+        new Board("Build", 13),
+        new Board("Review", 5),
+        new Board("Release", 3),
+        new Board("Done", 120)
+    ];
+
+    private sealed record Board(string Name, int Cards);
+}

@@ -21,6 +21,8 @@
 		"Icons",
 		"Layout",
 		"LazyLoader",
+		"GridView",
+		"ListView",
 		"Menus",
 		"NavRail",
 		"Pagination",

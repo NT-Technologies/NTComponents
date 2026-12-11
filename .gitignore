@@ -415,6 +415,7 @@ coverlet.runsettings
 /LiveTest/LiveTest/App_Data/uploads
 /NTComponents/Scheduler/NTScheduler.razor.js
 /NTComponents/Carousel/NTCarousel.razor.js
+/NTComponents/ListView/NTListView.razor.js
 /NTComponents/Window/NTWindow.razor.js
 /NTComponents.Site/wwwroot/js/docs.js
 /NTComponents.Site/wwwroot/js/theme-creator.js
@@ -429,3 +430,4 @@ coverlet.runsettings
 /NTComponents/Form/NTColorPicker.razor.js
 /NTComponents/Form/NTInputColor.razor.js
 /NTComponents/Layout/NTBody.razor.js
+/NTComponents/GridView/NTGridView.razor.js
