@@ -1,0 +1,140 @@
+@page "/list-view"
+@using NTComponents
+@rendermode InteractiveWebAssembly
+
+<main style="display: grid; gap: 24px; padding: 16px;">
+    <header>
+        <h1>NTListView</h1>
+        <p>Segmented reordering, selection, pagination, and virtualization demos for the new list component.</p>
+    </header>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Segmented reorderable list</h2>
+        <NTListView TItem="Chore"
+                    Items="_chores"
+                    AriaLabel="Chores"
+                    Appearance="NTListViewAppearance.Segmented"
+                    AllowReorder="true"
+                    OnItemMoved="ChoreMoved">
+            <NTListItemContent Headline="@context.Item.Name"
+                               SupportingText="@context.Item.Due"
+                               LeadingIcon="MaterialIcon.TaskAlt" />
+        </NTListView>
+        <p>Last move: @_lastMove</p>
+    </section>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Selectable list</h2>
+        <NTListView TItem="Contact"
+                    Items="_contacts"
+                    AriaLabel="Choose a contact"
+                    SelectionMode="NTViewSelectionMode.Single"
+                    @bind-SelectedItem="_selectedContact">
+            <NTListItemContent Headline="@context.Item.Name"
+                               SupportingText="@context.Item.Email"
+                               LeadingAvatar="@context.Item.Initials" />
+        </NTListView>
+        <p>Selected: @(_selectedContact?.Name ?? "none")</p>
+    </section>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Free-form reorderable list</h2>
+        <NTListView TItem="Ticket"
+                    Items="_tickets"
+                    AriaLabel="Choose tickets to close"
+                    SelectionMode="NTViewSelectionMode.Multiple"
+                    AllowReorder="true"
+                    OnItemMoved="args => args.ApplyTo(_tickets)"
+                ItemDisabled="ticket => ticket.Locked"
+                @bind-SelectedItems="_selectedTickets"
+                ShowDividers="true">
+            <div style="display: flex; align-items: center; gap: 16px; min-block-size: 56px;">
+                <span style="inline-size: 24px; text-align: end; color: var(--nt-color-on-surface-variant);">@(context.Index + 1)</span>
+                <div style="display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0;">
+                    <span>@context.Item.Title</span>
+                    <span style="font-size: 14px; color: var(--nt-color-on-surface-variant);">@context.Item.Id@(context.Disabled ? " · locked" : null)</span>
+                </div>
+                <span style="padding: 2px 8px; border-radius: 8px; background: var(--nt-color-tertiary-container); color: var(--nt-color-on-tertiary-container); font-size: 12px;">@context.Item.Priority</span>
+                <MaterialIcon Icon="@(context.Selected ? MaterialIcon.CheckCircle : MaterialIcon.RadioButtonUnchecked)" aria-hidden="true" />
+            </div>
+        </NTListView>
+        <p>Selected tickets: @(_selectedTickets.Count == 0 ? "none" : string.Join(", ", _selectedTickets.Select(ticket => ticket.Id)))</p>
+    </section>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Paginated list</h2>
+        <NTListView TItem="Contact"
+                    Items="_contacts"
+                    AriaLabel="Paginated contacts"
+                    ShowPagination="true"
+                    PageSize="5"
+                    QueryParameterPrefix="live-list"
+                    ShowDividers="true">
+            <NTListItemContent Headline="@context.Item.Name"
+                               SupportingText="@context.Item.Email" />
+        </NTListView>
+    </section>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Virtualized list</h2>
+        <div style="block-size: 480px;">
+            <NTListView TItem="Entry"
+                        ItemsProvider="LoadEntriesAsync"
+                        AriaLabel="Ten thousand entries"
+                        Virtualize="true"
+                        FullHeight="true"
+                        ShowDividers="true">
+                <NTListItemContent Headline="@context.Item.Headline"
+                                   SupportingText="@context.Item.Detail"
+                                   TrailingText="@context.Item.Code" />
+            </NTListView>
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly List<Chore> _chores = [
+        new Chore("Water the plants", "Every Tuesday"),
+        new Chore("Pay the internet bill", "Before the 15th"),
+        new Chore("Sort the recycling", "Every Friday"),
+        new Chore("Clean the kitchen", "Every Sunday")
+    ];
+
+    private static readonly IReadOnlyList<Contact> _contacts = Enumerable.Range(1, 42)
+        .Select(index => new Contact($"Contact {index:00}", $"contact{index:00}@example.com", $"C{index:00}"))
+        .ToArray();
+
+    private static readonly Entry[] _entries = Enumerable.Range(1, 10_000)
+        .Select(index => new Entry($"Entry {index:N0}", $"Generated detail for entry {index:N0}", $"E-{index:00000}"))
+        .ToArray();
+
+    private readonly List<Ticket> _tickets = [
+        new Ticket("NT-101", "Login page times out", "High", false),
+        new Ticket("NT-102", "Typo in the footer", "Low", false),
+        new Ticket("NT-103", "Export misses the last row", "Medium", true),
+        new Ticket("NT-104", "Dark mode contrast on chips", "Medium", false)
+    ];
+
+    private IReadOnlyCollection<Ticket> _selectedTickets = [];
+    private Contact? _selectedContact;
+    private string _lastMove = "nothing yet";
+
+    private void ChoreMoved(NTViewItemMovedEventArgs<Chore> args) {
+        args.ApplyTo(_chores);
+        _lastMove = $"{args.Item.Name} moved from {args.OldIndex + 1} to {args.NewIndex + 1}";
+    }
+
+    private static async ValueTask<NTItemsProviderResult<Entry>> LoadEntriesAsync(NTViewItemsProviderRequest request) {
+        await Task.Delay(100, request.CancellationToken);
+        var page = _entries.Skip(request.StartIndex).Take(request.Count ?? 20).ToArray();
+        return new NTItemsProviderResult<Entry>(page, _entries.Length);
+    }
+
+    private sealed record Chore(string Name, string Due);
+
+    private sealed record Contact(string Name, string Email, string Initials);
+
+    private sealed record Ticket(string Id, string Title, string Priority, bool Locked);
+
+    private sealed record Entry(string Headline, string Detail, string Code);
+}
