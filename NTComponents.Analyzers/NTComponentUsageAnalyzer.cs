@@ -28,6 +28,7 @@ public sealed class NTComponentUsageAnalyzer : DiagnosticAnalyzer {
         NTCardRules.Register,
         NTCarouselRules.Register,
         NTDataGridRules.Register,
+        NTItemsViewRules.Register,
         NTProgressRules.Register,
         NTAnimationRules.Register,
         NTInputRules.Register,

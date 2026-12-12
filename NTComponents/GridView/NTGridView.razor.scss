@@ -1,0 +1,378 @@
+@use 'sass:map';
+@use '../Styles/_Variables/_colors.scss' as colors;
+@use '../Styles/_Variables/_corner-radius.scss' as corners;
+@use '../Styles/_Variables/_elevation.scss' as elevation;
+@use '../Styles/_Variables/_motion.scss' as motion;
+@use '../Styles/_Variables/_screen-width.scss' as screen;
+@use '../Styles/_Variables/_typescale.scss' as typescale;
+
+// Material 3 card tokens: 12dp corners, 16dp padding, 8dp between cards; compact window margins of 16dp, 24dp from medium up.
+$card-padding: 16px;
+$card-gap: 8px;
+$margin-compact: 16px;
+$margin-medium: 24px;
+$min-item-width: 240px;
+$target-size: 48px;
+$avatar-size: 40px;
+$focus-ring: 3px;
+$hover-opacity: 0.08;
+$focus-opacity: 0.1;
+$pressed-opacity: 0.1;
+$dragged-opacity: 0.16;
+$disabled-opacity: 0.38;
+$edge-fade: 32px;
+$show-more-height: 40px;
+$state-transition: motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+$reveal-transition: motion.$nt-motion-duration-medium_4 motion.$nt-motion-easing-emphasized-decelerate;
+
+.nt-grid-view {
+    @include typescale.nt-body-medium;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    color: colors.$nt-color-on-surface;
+
+    &.nt-grid-view-full-height {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        block-size: 100%;
+    }
+
+    &.nt-grid-view-dragging {
+        cursor: grabbing;
+        user-select: none;
+    }
+}
+
+// The scroll bar is hidden here, on the scroll container only; the masks below show when there is more to scroll to.
+.nt-grid-view-scroll {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    max-block-size: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.nt-grid-view-more-below .nt-grid-view-scroll {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - #{$edge-fade}), transparent);
+}
+
+.nt-grid-view-scrolled .nt-grid-view-scroll {
+    mask-image: linear-gradient(to bottom, transparent, #000 $edge-fade);
+}
+
+.nt-grid-view-scrolled.nt-grid-view-more-below .nt-grid-view-scroll {
+    mask-image: linear-gradient(to bottom, transparent, #000 $edge-fade, #000 calc(100% - #{$edge-fade}), transparent);
+}
+
+// Positioned so item offsets are measured from the grid, which the drag script relies on.
+.nt-grid-view-items {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--nt-grid-view-min-item-width, #{$min-item-width})), 1fr));
+    gap: $card-gap;
+    margin: 0;
+    padding: $margin-compact;
+    list-style: none;
+
+    @media #{screen.$medium-and-up} {
+        padding: $margin-medium;
+    }
+}
+
+// Masonry: until the script places the cards they keep their own heights in rows. Once placed, each card sits in the column the
+// script picks, at the offset it sets, and the script sizes the list to the tallest column.
+.nt-grid-view-masonry .nt-grid-view-items {
+    align-items: start;
+
+    &[data-nt-grid-view-placed] > .nt-grid-view-item {
+        position: absolute;
+        box-sizing: border-box;
+        inline-size: 100%;
+    }
+}
+
+// Masonry images keep their own aspect ratio instead of the 16:9 crop.
+.nt-grid-view-masonry ::deep .nt-grid-item-image {
+    aspect-ratio: auto;
+}
+
+// Cards fade in as they scroll into view, and images fade in once they load. The script opts the grid in, so without it cards show.
+@media (prefers-reduced-motion: no-preference) {
+    .nt-grid-view[data-nt-grid-view-reveal] {
+        .nt-grid-view-item:not([data-nt-grid-view-revealed]) {
+            opacity: 0;
+        }
+
+        ::deep .nt-grid-view-item img {
+            transition: opacity $reveal-transition;
+        }
+
+        ::deep .nt-grid-view-item img:not([data-nt-grid-view-loaded]) {
+            opacity: 0;
+        }
+    }
+}
+
+.nt-grid-view-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    border: 1px solid transparent;
+    border-radius: corners.$nt-corner-radius-medium;
+    color: colors.$nt-color-on-surface;
+    outline: none;
+    transition: opacity $reveal-transition, background-color $state-transition, box-shadow $state-transition, border-color $state-transition;
+
+    // State layer.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-color: colors.$nt-color-on-surface;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity $state-transition;
+    }
+
+    &:focus-visible,
+    &:has(> .nt-grid-view-item-link:focus-visible) {
+        outline: $focus-ring solid colors.$nt-color-secondary;
+        outline-offset: 2px;
+
+        &::before {
+            opacity: $focus-opacity;
+        }
+    }
+}
+
+// Filled: surface-container-highest, level 0, level 1 on hover. Elevated: surface-container-low, level 1, level 2 on hover.
+// Outlined: surface with an outline-variant border, level 0, level 1 on hover. Dragged cards lift to level 3 (level 4 when elevated).
+.nt-grid-view-filled .nt-grid-view-item {
+    background-color: colors.$nt-color-surface-container-highest;
+}
+
+.nt-grid-view-elevated .nt-grid-view-item {
+    background-color: colors.$nt-color-surface-container-low;
+    box-shadow: map.get(elevation.$nt-elevation-shadows, 1);
+}
+
+.nt-grid-view-outlined .nt-grid-view-item {
+    border-color: colors.$nt-color-outline-variant;
+    background-color: colors.$nt-color-surface;
+}
+
+.nt-grid-view-item-interactive:not(.nt-grid-view-item-disabled) {
+    cursor: pointer;
+
+    &:hover {
+        box-shadow: map.get(elevation.$nt-elevation-shadows, 1);
+
+        &::before {
+            opacity: $hover-opacity;
+        }
+    }
+
+    &:active::before {
+        opacity: $pressed-opacity;
+    }
+}
+
+.nt-grid-view-elevated .nt-grid-view-item-interactive:not(.nt-grid-view-item-disabled):hover {
+    box-shadow: map.get(elevation.$nt-elevation-shadows, 2);
+}
+
+.nt-grid-view .nt-grid-view-item-selected {
+    color: colors.$nt-color-on-secondary-container;
+    background-color: colors.$nt-color-secondary-container;
+
+    ::deep :is(.nt-grid-item-subhead, .nt-grid-item-supporting) {
+        color: colors.$nt-color-on-secondary-container;
+    }
+
+    ::deep .nt-grid-item-selection-control {
+        color: colors.$nt-color-primary;
+    }
+}
+
+.nt-grid-view .nt-grid-view-item-disabled {
+    cursor: default;
+    box-shadow: none;
+
+    > .nt-grid-view-item-body,
+    > .nt-grid-view-drag-handle {
+        opacity: $disabled-opacity;
+    }
+}
+
+// The body clips full-bleed media to the card corners; the card itself keeps its shadow unclipped.
+.nt-grid-view-item-body {
+    display: block;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    padding: $card-padding;
+    border-radius: inherit;
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+}
+
+// The whole card is the link target; actions and the drag handle sit above it.
+.nt-grid-view-item-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+
+.nt-grid-view-drag-handle {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 4px;
+    inset-inline-start: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: $target-size;
+    block-size: $target-size;
+    color: colors.$nt-color-on-surface-variant;
+    cursor: grab;
+    touch-action: none;
+
+    // A tonal disc keeps the handle legible over media.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 6px;
+        z-index: -1;
+        border-radius: corners.$nt-corner-radius-full;
+        background-color: color-mix(in srgb, #{colors.$nt-color-surface-container-high} 88%, transparent);
+    }
+}
+
+// Cards that open with text or a header make room for the drag handle, which sits beside the headline or thumbnail.
+.nt-grid-view[data-reorder] ::deep .nt-grid-item-content > :is(.nt-grid-item-header, .nt-grid-item-text):first-child {
+    padding-inline-start: $target-size - $card-padding * 0.5;
+}
+
+// A card that opens with a header centers its handle on the header's thumbnail instead of the headline's first line.
+.nt-grid-view[data-reorder] ::deep .nt-grid-view-item:has(> .nt-grid-view-item-body > .nt-grid-item-content > .nt-grid-item-header:first-child) > .nt-grid-view-drag-handle {
+    inset-block-start: ($card-padding + $avatar-size * 0.5) - ($target-size * 0.5);
+}
+
+.nt-grid-view-item-dragged {
+    z-index: 3;
+    box-shadow: map.get(elevation.$nt-elevation-shadows, 3);
+
+    &::before {
+        opacity: $dragged-opacity;
+    }
+}
+
+.nt-grid-view-elevated .nt-grid-view-item-dragged {
+    box-shadow: map.get(elevation.$nt-elevation-shadows, 4);
+}
+
+.nt-grid-view-dragging .nt-grid-view-item:not(.nt-grid-view-item-dragged) {
+    transition: transform motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+}
+
+.nt-grid-view-settling .nt-grid-view-item {
+    transition: none;
+}
+
+.nt-grid-view-empty {
+    grid-column: 1 / -1;
+    padding: $card-padding;
+    color: colors.$nt-color-on-surface-variant;
+    text-align: center;
+}
+
+.nt-grid-view-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: $target-size + 16px;
+    padding-block-end: $margin-compact;
+}
+
+// A filled tonal button: 40dp tall, full corners, label-large.
+.nt-grid-view-show-more {
+    @include typescale.nt-label-large;
+
+    display: inline-flex;
+    align-items: center;
+    min-block-size: $show-more-height;
+    padding-inline: 24px;
+    // The full-corner token is 50%, which turns a wide pill into an ellipse; half the height gives the full shape.
+    border-radius: $show-more-height * 0.5;
+    color: colors.$nt-color-on-secondary-container;
+    background-color: colors.$nt-color-secondary-container;
+    text-decoration: none;
+
+    &:hover {
+        box-shadow: map.get(elevation.$nt-elevation-shadows, 1);
+    }
+
+    &:focus-visible {
+        outline: $focus-ring solid colors.$nt-color-secondary;
+        outline-offset: 2px;
+    }
+}
+
+// The back-to-top FAB enters with a fade and scale once the grid is scrolled, and is hidden (and out of the tab order) at the top.
+.nt-grid-view ::deep .nt-grid-view-back-to-top {
+    position: absolute;
+    z-index: 4;
+    inset-block-end: $margin-compact;
+    inset-inline-end: $margin-compact;
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity motion.$nt-motion-duration-short_3 motion.$nt-motion-easing-emphasized-accelerate,
+        transform motion.$nt-motion-duration-short_3 motion.$nt-motion-easing-emphasized-accelerate,
+        visibility 0s linear motion.$nt-motion-duration-short_3;
+
+    @media #{screen.$medium-and-up} {
+        inset-block-end: $margin-medium;
+        inset-inline-end: $margin-medium;
+    }
+}
+
+.nt-grid-view.nt-grid-view-scrolled ::deep .nt-grid-view-back-to-top {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition: opacity motion.$nt-motion-duration-medium_1 motion.$nt-motion-easing-emphasized-decelerate,
+        transform motion.$nt-motion-duration-medium_1 motion.$nt-motion-easing-emphasized-decelerate,
+        visibility 0s;
+}
+
+.nt-grid-view-live {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nt-grid-view-item,
+    .nt-grid-view-item::before,
+    .nt-grid-view-dragging .nt-grid-view-item:not(.nt-grid-view-item-dragged),
+    .nt-grid-view ::deep .nt-grid-view-back-to-top,
+    .nt-grid-view.nt-grid-view-scrolled ::deep .nt-grid-view-back-to-top {
+        transition: none;
+    }
+}

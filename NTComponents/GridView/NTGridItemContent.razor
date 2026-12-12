@@ -1,0 +1,69 @@
+@namespace NTComponents
+@using NTComponents.Core
+@inherits NTComponentBase
+
+<div @attributes="AdditionalAttributes" id="@ElementId" lang="@ElementLang" title="@ElementTitle" class="@ElementClass" style="@ElementStyle">
+    @if (HasLeading) {
+        <div class="nt-grid-item-header">
+            <div class="nt-grid-item-leading">
+                @if (LeadingIcon is not null) {
+                    @LeadingIcon.Render()
+                }
+                else if (!string.IsNullOrWhiteSpace(LeadingAvatar)) {
+                    <span class="nt-grid-item-avatar" aria-hidden="true">@LeadingAvatar</span>
+                }
+                else if (!string.IsNullOrWhiteSpace(LeadingImage)) {
+                    <img class="nt-grid-item-avatar-image" src="@LeadingImage" alt="" />
+                }
+                else {
+                    @Leading
+                }
+            </div>
+            @RenderTitles()
+            @RenderTrailing()
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Image)) {
+        <img class="nt-grid-item-image" src="@Image" alt="" loading="lazy" />
+    }
+    else if (Media is not null) {
+        <div class="nt-grid-item-media">@Media</div>
+    }
+    @if (HasTextBlock) {
+        <div class="nt-grid-item-text">
+            @if (!HasLeading && Trailing is not null) {
+                <div class="nt-grid-item-title-row">
+                    @RenderTitles()
+                    @RenderTrailing()
+                </div>
+            }
+            else if (!HasLeading) {
+                @RenderTitles()
+            }
+            @if (!string.IsNullOrWhiteSpace(SupportingText)) {
+                <span class="@SupportingClass">@SupportingText</span>
+            }
+            @ChildContent
+        </div>
+    }
+    @if (Actions is not null) {
+        @* The card's own click target is around its controls, so their clicks stay theirs. *@
+        <div class="nt-grid-item-actions" @onclick:stopPropagation="true">@Actions</div>
+    }
+    @if (SelectionIcon is not null) {
+        <MaterialIcon class="nt-grid-item-selection-control" Icon="@SelectionIcon" aria-hidden="true" />
+    }
+</div>
+
+@code {
+    private RenderFragment RenderTitles() =>
+        @<div class="nt-grid-item-titles">
+            <span class="nt-grid-item-headline">@Headline</span>
+            @if (!string.IsNullOrWhiteSpace(Subhead)) {
+                <span class="nt-grid-item-subhead">@Subhead</span>
+            }
+        </div>;
+
+    private RenderFragment? RenderTrailing() => Trailing is null ? null :
+        @<div class="nt-grid-item-trailing" @onclick:stopPropagation="true">@Trailing</div>;
+}

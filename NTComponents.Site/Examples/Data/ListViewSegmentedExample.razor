@@ -1,0 +1,20 @@
+<NTListView TItem="Message"
+            Items="_messages"
+            AriaLabel="Messages"
+            Appearance="NTListViewAppearance.Segmented">
+    <NTListItemContent Headline="@context.Item.Subject"
+                       SupportingText="@context.Item.Preview"
+                       SupportingTextMaxLines="2"
+                       LeadingIcon="MaterialIcon.Mail"
+                       TrailingText="@context.Item.Sent" />
+</NTListView>
+
+@code {
+    private static readonly IReadOnlyList<Message> _messages = [
+        new Message("Design review moved", "The review now starts at 10:00. Bring the list component notes and any spacing questions so we can settle them in one pass.", "10:14"),
+        new Message("Release checklist", "Every item on the checklist has an owner. Two items still need a reviewer before the release candidate can be cut this week.", "09:02"),
+        new Message("Welcome to the team", "Your workspace is ready. Start with the onboarding guide, then pick a first task from the board with your manager.", "Mon")
+    ];
+
+    private sealed record Message(string Subject, string Preview, string Sent);
+}

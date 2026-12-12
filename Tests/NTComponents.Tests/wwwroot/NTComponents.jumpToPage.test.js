@@ -1,14 +1,14 @@
 import { jest } from '@jest/globals';
 import '../../../NTComponents/wwwroot/NTComponents.lib.module.js';
 
-describe('NTComponents.jumpToGridPage', () => {
+describe('NTComponents.jumpToPage', () => {
     let navigateTo;
 
     beforeEach(() => {
         navigateTo = jest.fn();
         window.Blazor = { navigateTo };
         document.body.innerHTML = `
-            <select aria-label="Go to page" data-nt-data-grid-page-href="https://example.test/orders?existing=true&amp;ntdg-page={page}#results">
+            <select aria-label="Go to page" data-nt-page-href="https://example.test/orders?existing=true&amp;ntdg-page={page}#results">
                 <option value="1" selected>1</option>
                 <option value="2">2</option>
                 <option value="3">3</option>
@@ -24,15 +24,15 @@ describe('NTComponents.jumpToGridPage', () => {
         const select = document.querySelector('select');
         select.value = '3';
 
-        NTComponents.jumpToGridPage(select);
+        NTComponents.jumpToPage(select);
 
         expect(navigateTo).toHaveBeenCalledTimes(1);
         expect(navigateTo).toHaveBeenCalledWith('https://example.test/orders?existing=true&ntdg-page=3#results');
     });
 
-    test('runs from the inline onchange attribute the grid renders', () => {
+    test('runs from the inline onchange attribute the paginator renders', () => {
         const select = document.querySelector('select');
-        select.setAttribute('onchange', 'window.NTComponents?.jumpToGridPage(this)');
+        select.setAttribute('onchange', 'window.NTComponents?.jumpToPage(this)');
         select.value = '2';
 
         select.dispatchEvent(new Event('change'));
@@ -44,7 +44,7 @@ describe('NTComponents.jumpToGridPage', () => {
         const select = document.querySelector('select');
         select.add(new Option('a b&c', 'a b&c', true, true));
 
-        NTComponents.jumpToGridPage(select);
+        NTComponents.jumpToPage(select);
 
         expect(navigateTo).toHaveBeenCalledWith('https://example.test/orders?existing=true&ntdg-page=a%20b%26c#results');
     });
@@ -53,19 +53,19 @@ describe('NTComponents.jumpToGridPage', () => {
         // jsdom performs hash-only navigations, so a same-document template proves location.assign ran without stubbing it.
         delete window.Blazor;
         const select = document.querySelector('select');
-        select.dataset.ntDataGridPageHref = `${window.location.pathname}${window.location.search}#grid-page-{page}`;
+        select.dataset.ntPageHref = `${window.location.pathname}${window.location.search}#grid-page-{page}`;
         select.value = '2';
 
-        NTComponents.jumpToGridPage(select);
+        NTComponents.jumpToPage(select);
 
         expect(window.location.hash).toBe('#grid-page-2');
     });
 
     test('ignores selects without a page href', () => {
         const select = document.querySelector('select');
-        select.removeAttribute('data-nt-data-grid-page-href');
+        select.removeAttribute('data-nt-page-href');
 
-        NTComponents.jumpToGridPage(select);
+        NTComponents.jumpToPage(select);
 
         expect(navigateTo).not.toHaveBeenCalled();
     });

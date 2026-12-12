@@ -1,0 +1,129 @@
+@page "/grid-view"
+@using NTComponents
+@rendermode InteractiveWebAssembly
+
+<main style="display: grid; gap: 24px; padding: 16px;">
+    <header>
+        <h1>NTGridView</h1>
+        <p>Card grids that measure their columns and rows, load more as you scroll, fade their edges, and scroll back to the top.</p>
+    </header>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Loading as you scroll</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+            <NTButton Variant="NTButtonVariant.Tonal" Label="Start over" OnClickCallback="() => _photos!.RefreshAsync(resetToStart: true)" />
+            <NTButton Variant="NTButtonVariant.Outlined"
+                      Label="@(_layout == NTGridViewLayout.Masonry ? "Show standard" : "Show masonry")"
+                      OnClickCallback="() => _layout = _layout == NTGridViewLayout.Masonry ? NTGridViewLayout.Standard : NTGridViewLayout.Masonry" />
+            <span>@_photoCount photos · selected @_selectedPhotos.Count · provider calls @_providerCalls (last asked for @_lastCount)</span>
+        </div>
+        <div style="display: flex; flex-direction: column; block-size: 70vh; border-radius: 16px; background: var(--nt-color-surface-container-lowest);">
+            <NTGridView @ref="_photos"
+                        TItem="Photo"
+                        ItemsProvider="LoadPhotosAsync"
+                        Layout="_layout"
+                        AriaLabel="Choose photos to share"
+                        SelectionMode="NTViewSelectionMode.Multiple"
+                        @bind-SelectedItems="_selectedPhotos"
+                        TotalItemCountChanged="count => _photoCount = count"
+                        FullHeight="true">
+                <NTGridItemContent Headline="@context.Item.Title" Subhead="@context.Item.Place" LeadingAvatar="@context.Item.Place[..1]">
+                    <Media>
+                        <div style="display: grid; place-items: center; aspect-ratio: @(_layout == NTGridViewLayout.Masonry ? context.Item.AspectRatio : "4 / 3"); background: @context.Item.Color; color: #fff;">
+                            <MaterialIcon Icon="@MaterialIcon.Photo" />
+                        </div>
+                    </Media>
+                </NTGridItemContent>
+            </NTGridView>
+        </div>
+    </section>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Reorderable outlined cards</h2>
+        <div style="display: flex; flex-direction: column; block-size: 420px;">
+            <NTGridView TItem="Board"
+                        Items="_boards"
+                        AriaLabel="Boards"
+                        CardVariant="NTCardVariant.Outlined"
+                        AllowReorder="true"
+                        OnItemMoved="args => args.ApplyTo(_boards)"
+                        ItemDisabled="board => board.Locked"
+                        FullHeight="true">
+                <NTGridItemContent Headline="@context.Item.Name" LeadingIcon="MaterialIcon.ViewKanban" SupportingText="@($"{context.Item.Cards} cards{(context.Disabled ? " · locked" : "")}")">
+                    <Trailing>
+                        <NTIconButton Icon="MaterialIcon.MoreVert" AriaLabel="@($"More options for {context.Item.Name}")" OnClickCallback="() => _lastMenu = context.Item.Name" />
+                    </Trailing>
+                    <Actions>
+                        <NTButton Variant="NTButtonVariant.Text" Label="Open" />
+                    </Actions>
+                </NTGridItemContent>
+            </NTGridView>
+        </div>
+        <p>Order: @string.Join(", ", _boards.Select(board => board.Name)) · last menu: @(_lastMenu ?? "none")</p>
+    </section>
+
+    <section style="display: grid; gap: 12px;">
+        <h2>Elevated free-form cards</h2>
+        <div style="display: flex; flex-direction: column; block-size: 360px;">
+            <NTGridView TItem="Board"
+                        Items="_boards"
+                        AriaLabel="Boards to open"
+                        CardVariant="NTCardVariant.Elevated"
+                        MinItemWidth="160px"
+                        OnItemClicked="board => _openedBoard = board.Name"
+                        FullHeight="true">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <MaterialIcon Icon="@MaterialIcon.ViewKanban" />
+                    <div style="display: flex; flex-direction: column;">
+                        <strong>@context.Item.Name</strong>
+                        <span style="color: var(--nt-color-on-surface-variant);">#@(context.Index + 1)</span>
+                    </div>
+                </div>
+            </NTGridView>
+        </div>
+        <p>Opened: @(_openedBoard ?? "none")</p>
+    </section>
+</main>
+
+@code {
+    private static readonly string[] _colors = ["#5c6bc0", "#26a69a", "#ef6c00", "#8d6e63", "#ab47bc", "#42a5f5", "#9ccc65"];
+    private static readonly string[] _places = ["Lisbon", "Kyoto", "Reykjavik", "Oaxaca", "Cape Town", "Hanoi", "Quebec"];
+    private static readonly string[] _aspectRatios = ["3 / 4", "1 / 1", "16 / 9", "2 / 3", "4 / 3"];
+
+    private static readonly Photo[] _allPhotos = Enumerable.Range(1, 1_000)
+        .Select(index => new Photo($"Photo {index}", _places[index % _places.Length], _colors[index % _colors.Length], _aspectRatios[index % _aspectRatios.Length]))
+        .ToArray();
+
+    private readonly List<Board> _boards = [
+        new Board("Backlog", 42, false),
+        new Board("Design", 8, false),
+        new Board("Build", 13, false),
+        new Board("Review", 5, true),
+        new Board("Release", 3, false),
+        new Board("Done", 120, false),
+        new Board("Ideas", 17, false)
+    ];
+
+    private NTGridView<Photo>? _photos;
+    private NTGridViewLayout _layout = NTGridViewLayout.Masonry;
+    private string? _lastMenu;
+    private IReadOnlyCollection<Photo> _selectedPhotos = [];
+    private int _photoCount;
+    private int _providerCalls;
+    private int? _lastCount;
+    private string? _openedBoard;
+
+    private async ValueTask<NTItemsProviderResult<Photo>> LoadPhotosAsync(NTViewItemsProviderRequest request) {
+        _providerCalls++;
+        _lastCount = request.Count;
+        await Task.Delay(400, request.CancellationToken);
+        // The grid calls the provider without rendering this page, so refresh the counters here.
+        await InvokeAsync(StateHasChanged);
+        var items = _allPhotos.Skip(request.StartIndex).Take(request.Count ?? 24).ToArray();
+        return new NTItemsProviderResult<Photo>(items, _allPhotos.Length);
+    }
+
+    private sealed record Photo(string Title, string Place, string Color, string AspectRatio);
+
+    private sealed record Board(string Name, int Cards, bool Locked);
+}

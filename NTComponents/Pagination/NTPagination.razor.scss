@@ -1,0 +1,133 @@
+@use '../Styles/_Variables/_colors.scss' as colors;
+@use '../Styles/_Variables/_corner-radius.scss' as corners;
+@use '../Styles/_Variables/_screen-width.scss' as screen-width;
+@use '../Styles/_Variables/_typescale.scss' as typescale;
+
+$page-button-size: 24px;
+$touch-target-size: 48px;
+$spacing-md: 8px;
+$focus-size: 2px;
+$state-opacity: 8%;
+
+@function on-surface-mix($opacity) {
+    @return color-mix(in srgb, #{colors.$nt-color-on-surface} #{$opacity}, transparent);
+}
+
+.nt-pagination {
+    @include typescale.nt-label-large;
+
+    display: flex;
+    min-block-size: 48px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: $spacing-md 12px;
+    padding: $spacing-md;
+    color: colors.$nt-color-on-surface-variant;
+    background: colors.$nt-color-surface-container-low;
+    border-block-start: 1px solid colors.$nt-color-outline-variant;
+}
+
+.nt-pagination-page-size {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-md;
+    margin-inline-end: auto;
+}
+
+.nt-pagination-page-size select,
+.nt-pagination-page-jump select {
+    @include typescale.nt-label-large;
+
+    min-block-size: 32px;
+    padding-block: 4px;
+    padding-inline: $spacing-md 28px;
+    color: colors.$nt-color-on-surface;
+    background: colors.$nt-color-surface;
+    border: 1px solid colors.$nt-color-outline;
+    border-radius: corners.$nt-corner-radius-extra-small;
+}
+
+.nt-pagination-buttons {
+    display: flex;
+    justify-content: end;
+
+    .pagination-btn {
+        display: inline-flex;
+        // Keep icon-font fallback text inside its own hit target while fonts load.
+        overflow: hidden;
+        block-size: $page-button-size;
+        inline-size: $page-button-size;
+        min-inline-size: $page-button-size;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+        color: colors.$nt-color-on-primary-container;
+        background: colors.$nt-color-primary-container;
+        border-radius: corners.$nt-corner-radius-none;
+        font-size: 12px;
+        line-height: $page-button-size;
+        text-align: center;
+        text-decoration: none;
+        vertical-align: middle;
+        outline: none;
+
+        &:hover {
+            background: color-mix(in srgb, #{colors.$nt-color-on-primary-container} #{$state-opacity}, #{colors.$nt-color-primary-container});
+        }
+
+        &:focus-visible {
+            outline: $focus-size solid colors.$nt-color-primary;
+            outline-offset: $focus-size;
+        }
+
+        &.current-page {
+            color: colors.$nt-color-on-primary;
+            background: colors.$nt-color-primary;
+            pointer-events: none;
+        }
+
+        &.nt-disabled {
+            color: on-surface-mix(38%);
+            background: on-surface-mix(12%);
+            pointer-events: none;
+        }
+    }
+
+    .nt-pagination-page-jump {
+        display: none;
+        align-items: center;
+        gap: $spacing-md;
+        padding-inline: $spacing-md;
+        white-space: nowrap;
+    }
+}
+
+// Below the large breakpoint, keep previous, a page dropdown and next instead of a row of page numbers.
+@media #{screen-width.$medium-and-down} {
+    .nt-pagination-buttons {
+        .pagination-btn:not(.pagination-previous-page, .pagination-next-page) {
+            display: none;
+        }
+
+        .nt-pagination-page-jump {
+            display: inline-flex;
+        }
+    }
+}
+
+// Touch screens get Material 3's 48dp minimum target.
+@media (pointer: coarse) {
+    .nt-pagination-buttons .pagination-btn {
+        block-size: $touch-target-size;
+        inline-size: $touch-target-size;
+        min-inline-size: $touch-target-size;
+        line-height: $touch-target-size;
+    }
+
+    .nt-pagination-page-size select,
+    .nt-pagination-page-jump select {
+        min-block-size: $touch-target-size;
+    }
+}

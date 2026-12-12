@@ -1330,8 +1330,8 @@ window.NTComponents = Object.assign(window.NTComponents || {}, {
     prefixCurrencyInput,
     autoGrowTextArea,
     updateInputCounter,
-    jumpToGridPage: (select) => {
-        const href = select?.dataset?.ntDataGridPageHref;
+    jumpToPage: (select) => {
+        const href = select?.dataset?.ntPageHref;
         if (!href) {
             return;
         }

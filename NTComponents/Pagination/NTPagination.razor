@@ -1,0 +1,77 @@
+@namespace NTComponents
+@using NTComponents.Core
+@inherits NTComponentBase
+
+<nav @attributes="AdditionalAttributes" id="@ElementId" lang="@ElementLang" title="@ElementTitle" class="@ElementClass" style="@ElementStyle" aria-label="@AriaLabel">
+    @if (_pageSizeOptions.Length > 0) {
+        @if (RendererInfo.IsInteractive || PageSizeHref is null) {
+            <label class="nt-pagination-page-size">
+                <span>@PageSizeLabel</span>
+                <select value="@CurrentPageSize" disabled="@(!RendererInfo.IsInteractive)" @onchange="ChangePageSizeAsync">
+                    @foreach (var pageSizeOption in _pageSizeOptions) {
+                        <option value="@pageSizeOption">@pageSizeOption</option>
+                    }
+                </select>
+            </label>
+        }
+        else {
+            <div class="nt-pagination-page-size" role="group" aria-label="@PageSizeLabel">
+                <span>@PageSizeLabel</span>
+                @foreach (var pageSizeOption in _pageSizeOptions) {
+                    <a href="@PageSizeHref(pageSizeOption)" aria-current="@(pageSizeOption == CurrentPageSize ? "true" : null)">@pageSizeOption</a>
+                }
+            </div>
+        }
+    }
+    <div class="nt-pagination-buttons">
+        @RenderNavLink("first", "First page", 0, !CanGoToPreviousPage, MaterialIcon.FirstPage)
+        @RenderNavLink("previous", "Previous page", CurrentPageIndex - 1, !CanGoToPreviousPage, MaterialIcon.ChevronLeft)
+
+        @if (TotalItemCount > 0) {
+            @foreach (var pageIndex in GetVisiblePageIndices()) {
+                var isCurrentPage = CurrentPageIndex == pageIndex;
+                <a class="@GetButtonClass(false, isCurrentPage)"
+                   href="@BuildPageHref(pageIndex)"
+                   title="@($"Page {pageIndex + 1}")"
+                   aria-label="@($"Page {pageIndex + 1}")"
+                   aria-current="@(isCurrentPage ? "page" : null)"
+                   aria-disabled="@(isCurrentPage ? "true" : "false")"
+                   @onclick="() => GoToPageAsync(pageIndex)"
+                   data-enhance-nav="@EnhanceNav"
+                   @onclick:preventDefault="true">@(pageIndex + 1)</a>
+            }
+            <span class="nt-pagination-page-jump">
+                <span>Page</span>
+                @if (PageCount <= _maxPageJumpOptions) {
+                    <select aria-label="Go to page" value="@(CurrentPageIndex + 1)" onchange="@PageJumpOnChange"
+                            data-nt-page-href="@(RendererInfo.IsInteractive ? null : _pageHrefTemplate)">
+                        @for (var pageNumber = 1; pageNumber <= PageCount; pageNumber++) {
+                            <option value="@pageNumber">@pageNumber</option>
+                        }
+                    </select>
+                }
+                else {
+                    <span>@(CurrentPageIndex + 1)</span>
+                }
+                <span>of @PageCount</span>
+            </span>
+        }
+
+        @RenderNavLink("next", "Next page", CurrentPageIndex + 1, !CanGoToNextPage, MaterialIcon.ChevronRight)
+        @RenderNavLink("last", "Last page", PageCount - 1, !CanGoToNextPage, MaterialIcon.LastPage)
+    </div>
+</nav>
+
+@code {
+    // A Razor template (not builder code) so the link gets this component's CSS-isolation scope attribute.
+    private RenderFragment RenderNavLink(string role, string label, int pageIndex, bool disabled, MaterialIcon icon) => @<a class="@GetButtonClass(disabled, false, $"pagination-{role}-page")"
+       href="@BuildPageHref(pageIndex)"
+       title="@label"
+       aria-label="@label"
+       aria-disabled="@(disabled ? "true" : "false")"
+       @onclick="() => GoToPageAsync(pageIndex)"
+       data-enhance-nav="@EnhanceNav"
+       @onclick:preventDefault="true">
+        <MaterialIcon Icon="@icon" Size="IconSize.Small" />
+    </a>;
+}

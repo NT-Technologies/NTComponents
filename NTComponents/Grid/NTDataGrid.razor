@@ -93,63 +93,16 @@
     </div>
 
     @if (ShowPagination) {
-        <nav class="nt-data-grid-pagination" aria-label="@PaginationAriaLabel">
-            @if (RendererInfo.IsInteractive || !PersistPageSizeInQuery) {
-                <label class="nt-data-grid-page-size">
-                    <span>Rows per page</span>
-                    <select value="@CurrentPageSize" disabled="@(!RendererInfo.IsInteractive)" @onchange="ChangePageSizeAsync">
-                        @foreach (var pageSizeOption in GetResolvedPageSizeOptions()) {
-                            <option value="@pageSizeOption">@pageSizeOption</option>
-                        }
-                    </select>
-                </label>
-            }
-            else {
-                <div class="nt-data-grid-page-size" role="group" aria-label="Rows per page">
-                    <span>Rows per page</span>
-                    @foreach (var pageSizeOption in GetResolvedPageSizeOptions()) {
-                        <a href="@BuildHref(0, _sorts, pageSizeOption)" aria-current="@(pageSizeOption == CurrentPageSize ? "true" : null)">@pageSizeOption</a>
-                    }
-                </div>
-            }
-            <div class="nt-data-grid-pagination-buttons">
-                @RenderNavLink("first", "First page", 0, !CanGoToPreviousPage, MaterialIcon.FirstPage)
-                @RenderNavLink("previous", "Previous page", CurrentPageIndex - 1, !CanGoToPreviousPage, MaterialIcon.ChevronLeft)
-
-                @if (_totalItemCount > 0) {
-                    @foreach (var pageIndex in GetVisiblePageIndices()) {
-                        var isCurrentPage = CurrentPageIndex == pageIndex;
-                        <a class="@GetPaginationButtonClass(false, isCurrentPage)"
-                           href="@BuildPageHref(pageIndex)"
-                           title="@($"Page {pageIndex + 1}")"
-                           aria-label="@($"Page {pageIndex + 1}")"
-                           aria-current="@(isCurrentPage ? "page" : null)"
-                           aria-disabled="@(isCurrentPage ? "true" : "false")"
-                           @onclick="() => GoToPageAsync(pageIndex)"
-                           data-enhance-nav="@PaginationEnhanceNav"
-                           @onclick:preventDefault="true">@(pageIndex + 1)</a>
-                    }
-                    <span class="nt-data-grid-page-jump">
-                        <span>Page</span>
-                        @if (PageCount <= _maxPageJumpOptions) {
-                            <select aria-label="Go to page" value="@(CurrentPageIndex + 1)" onchange="@PageJumpOnChange"
-                                    data-nt-data-grid-page-href="@(RendererInfo.IsInteractive ? null : BuildHref(_pageHrefPlaceholder, _sorts))">
-                                @for (var pageNumber = 1; pageNumber <= PageCount; pageNumber++) {
-                                    <option value="@pageNumber">@pageNumber</option>
-                                }
-                            </select>
-                        }
-                        else {
-                            <span>@(CurrentPageIndex + 1)</span>
-                        }
-                        <span>of @PageCount</span>
-                    </span>
-                }
-
-                @RenderNavLink("next", "Next page", CurrentPageIndex + 1, !CanGoToNextPage, MaterialIcon.ChevronRight)
-                @RenderNavLink("last", "Last page", PageCount - 1, !CanGoToNextPage, MaterialIcon.LastPage)
-            </div>
-        </nav>
+        <NTPagination class="nt-data-grid-pagination"
+                      AriaLabel="@PaginationAriaLabel"
+                      PageIndex="CurrentPageIndex"
+                      PageIndexChanged="GoToPageAsync"
+                      TotalItemCount="_totalItemCount"
+                      PageSize="CurrentPageSize"
+                      PageSizeChanged="ChangePageSizeAsync"
+                      PageSizeOptions="GetResolvedPageSizeOptions()"
+                      PageHrefTemplate="@BuildHref(NTPagination.PagePlaceholder, _sorts)"
+                      PageSizeHref="@(PersistPageSizeInQuery ? BuildPageSizeHref : null)" />
     }
 </div>
 
@@ -166,17 +119,6 @@
             </span>
         }
     </text>;
-
-    private RenderFragment RenderNavLink(string role, string label, int pageIndex, bool disabled, MaterialIcon icon) => @<a class="@GetPaginationButtonClass(disabled, false, $"pagination-{role}-page")"
-       href="@BuildPageHref(pageIndex)"
-       title="@label"
-       aria-label="@label"
-       aria-disabled="@(disabled ? "true" : "false")"
-       @onclick="() => GoToPageAsync(pageIndex)"
-       data-enhance-nav="@PaginationEnhanceNav"
-       @onclick:preventDefault="true">
-        <MaterialIcon Icon="@icon" Size="IconSize.Small" />
-    </a>;
 
     private RenderFragment RenderExpansionCell(TItem item, bool expanded) => @<td class="nt-data-grid-cell nt-data-grid-expansion-cell" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
         <NTButton Label="@(expanded ? CollapseRowText : ExpandRowText)" Variant="NTButtonVariant.Text"

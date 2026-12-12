@@ -62,7 +62,7 @@ public class NTDataGrid_Tests : BunitContext {
             var select = cut.Find("select[aria-label='Go to page']");
             select.GetAttribute("value").Should().Be("2");
             select.QuerySelectorAll("option").Select(option => (option.GetAttribute("value"), option.TextContent)).Should().Equal(("1", "1"), ("2", "2"), ("3", "3"));
-            cut.Find(".nt-data-grid-page-jump").TextContent.Should().EndWith("of 3");
+            cut.Find(".nt-pagination-page-jump").TextContent.Should().EndWith("of 3");
         });
     }
 
@@ -72,7 +72,7 @@ public class NTDataGrid_Tests : BunitContext {
 
         var select = cut.Find("select[aria-label='Go to page']");
         select.HasAttribute("onchange").Should().BeFalse("interactive grids handle the change in .NET");
-        select.HasAttribute("data-nt-data-grid-page-href").Should().BeFalse();
+        select.HasAttribute("data-nt-page-href").Should().BeFalse();
     }
 
     [Fact]
@@ -134,8 +134,8 @@ public class NTDataGrid_Tests : BunitContext {
         // Assert: the inline handler fills {page} in the href template, so the select must be enabled and carry both.
         var select = cut.Find("select[aria-label='Go to page']");
         select.HasAttribute("disabled").Should().BeFalse();
-        select.GetAttribute("onchange").Should().Be("window.NTComponents?.jumpToGridPage(this)");
-        select.GetAttribute("data-nt-data-grid-page-href").Should().Be("https://example.test/orders?existing=true&ntdg-page={page}");
+        select.GetAttribute("onchange").Should().Be("window.NTComponents?.jumpToPage(this)");
+        select.GetAttribute("data-nt-page-href").Should().Be("https://example.test/orders?existing=true&ntdg-page={page}");
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.PersistPageSizeInQuery, true)
             .Add(grid => grid.ChildContent, DefaultColumns));
 
-        cut.Find("select[aria-label='Go to page']").GetAttribute("data-nt-data-grid-page-href")
+        cut.Find("select[aria-label='Go to page']").GetAttribute("data-nt-page-href")
             .Should().Be("https://example.test/orders?ntdg-page={page}&ntdg-sort=Name%3Adesc&ntdg-pageSize=1#results");
     }
 
@@ -167,8 +167,8 @@ public class NTDataGrid_Tests : BunitContext {
         var cut = RenderPagedGrid(itemCount: 1_001);
 
         cut.WaitForAssertion(() => {
-            cut.FindAll(".nt-data-grid-page-jump select").Should().BeEmpty();
-            cut.FindAll(".nt-data-grid-page-jump > span").Select(span => span.TextContent).Should().Equal("Page", "1", "of 1001");
+            cut.FindAll(".nt-pagination-page-jump select").Should().BeEmpty();
+            cut.FindAll(".nt-pagination-page-jump > span").Select(span => span.TextContent).Should().Equal("Page", "1", "of 1001");
         });
     }
 
@@ -176,7 +176,7 @@ public class NTDataGrid_Tests : BunitContext {
     public void WithoutItems_OmitsPageJump() {
         var cut = RenderPagedGrid(itemCount: 0);
 
-        cut.FindAll(".nt-data-grid-page-jump").Should().BeEmpty();
+        cut.FindAll(".nt-pagination-page-jump").Should().BeEmpty();
     }
 
     [Theory]
@@ -262,9 +262,9 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.PersistPageSizeInQuery, true)
             .Add(grid => grid.ChildContent, DefaultColumns));
         cut.Find("tbody tr").TextContent.Should().Contain("Alpha");
-        var link = cut.FindAll(".nt-data-grid-page-size a").Single(element => element.TextContent == "25");
+        var link = cut.FindAll(".nt-pagination-page-size a").Single(element => element.TextContent == "25");
         link.GetAttribute("href").Should().Contain("ntdg-page=1").And.Contain("ntdg-pageSize=25").And.Contain("filter=open");
-        cut.Find(".nt-data-grid-page-size a[aria-current='true']").TextContent.Should().Be("1");
+        cut.Find(".nt-pagination-page-size a[aria-current='true']").TextContent.Should().Be("1");
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.PageSize, 1)
             .Add(grid => grid.ChildContent, DefaultColumns));
 
-        cut.FindAll(".nt-data-grid-pagination-buttons a").Should().HaveCountGreaterThan(4)
+        cut.FindAll(".nt-pagination-buttons a").Should().HaveCountGreaterThan(4)
             .And.OnlyContain(link => link.GetAttribute("data-enhance-nav") == expected);
     }
 
@@ -1019,18 +1019,18 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.ShowPagination, true)
             .Add(grid => grid.PageSize, 1)
             .Add(grid => grid.ChildContent, DefaultColumns));
-        var buildPageHref = typeof(NTDataGrid<TestGridItem>).GetMethod("BuildPageHref", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var buildPageSizeHref = typeof(NTDataGrid<TestGridItem>).GetMethod("BuildPageSizeHref", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var uriStateField = typeof(NTDataGrid<TestGridItem>).GetField("_uriState", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
-        var first = (string)buildPageHref.Invoke(cut.Instance, [1])!;
+        var first = (string)buildPageSizeHref.Invoke(cut.Instance, [1])!;
         var firstUriState = uriStateField.GetValue(cut.Instance);
-        var second = (string)buildPageHref.Invoke(cut.Instance, [1])!;
+        var second = (string)buildPageSizeHref.Invoke(cut.Instance, [1])!;
 
         firstUriState.Should().NotBeNull();
         uriStateField.GetValue(cut.Instance).Should().BeSameAs(firstUriState);
         second.Should().Be(first);
         first.Should().Contain("filter=hello%20world");
-        first.Should().Contain("ntdg-page=2");
+        first.Should().Contain("ntdg-page=1");
         first.Should().NotContain("ntdg-pageSize");
     }
 
@@ -1179,7 +1179,7 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.ChildContent, DefaultColumns));
 
         cut.WaitForAssertion(() => cut.FindAll("tbody tr")[1].ClassList.Should().Contain("nt-data-grid-row-striped-even"));
-        cut.Find(".nt-data-grid-pagination-buttons .pagination-next-page").Click();
+        cut.Find(".nt-pagination-buttons .pagination-next-page").Click();
 
         cut.WaitForAssertion(() => {
             var row = cut.Find("tbody tr");
@@ -1206,15 +1206,15 @@ public class NTDataGrid_Tests : BunitContext {
 
         cut.WaitForAssertion(() => {
             captured.Should().Contain(request => request.StartIndex == 0 && request.Count == 2);
-            cut.FindAll(".nt-data-grid-pagination-buttons .pagination-btn").Should().HaveCount(6);
-            cut.Find(".nt-data-grid-pagination-buttons .current-page").TextContent.Should().Contain("1");
-            cut.Find(".nt-data-grid-pagination-buttons .pagination-next-page").GetAttribute("href").Should().Contain("ntdg-page=2");
-            cut.Find(".nt-data-grid-pagination-buttons .pagination-next-page").GetAttribute("href").Should().NotContain("ntdg-pageSize");
-            cut.FindAll(".nt-data-grid-page-jump option").Should().HaveCount(2);
-            cut.Find(".nt-data-grid-page-size select").GetAttribute("value").Should().Be("2");
+            cut.FindAll(".nt-pagination-buttons .pagination-btn").Should().HaveCount(6);
+            cut.Find(".nt-pagination-buttons .current-page").TextContent.Should().Contain("1");
+            cut.Find(".nt-pagination-buttons .pagination-next-page").GetAttribute("href").Should().Contain("ntdg-page=2");
+            cut.Find(".nt-pagination-buttons .pagination-next-page").GetAttribute("href").Should().NotContain("ntdg-pageSize");
+            cut.FindAll(".nt-pagination-page-jump option").Should().HaveCount(2);
+            cut.Find(".nt-pagination-page-size select").GetAttribute("value").Should().Be("2");
         });
 
-        cut.Find(".nt-data-grid-pagination-buttons .pagination-next-page").Click();
+        cut.Find(".nt-pagination-buttons .pagination-next-page").Click();
 
         cut.WaitForAssertion(() => {
             captured.Should().Contain(request => request.StartIndex == 2 && request.Count == 2);
@@ -1247,7 +1247,7 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.ChildContent, DefaultColumns));
 
         cut.WaitForAssertion(() => captured.Should().Contain(request => request.StartIndex == 2 && request.Count == 2));
-        cut.Find(".nt-data-grid-page-size select").Change("3");
+        cut.Find(".nt-pagination-page-size select").Change("3");
 
         cut.WaitForAssertion(() => {
             pageSizeChanged.Should().Be(3);
@@ -1269,10 +1269,10 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.ChildContent, DefaultColumns));
 
         // Act
-        cut.Find(".nt-data-grid-page-size select").Change("3");
+        cut.Find(".nt-pagination-page-size select").Change("3");
 
         // Assert
-        cut.WaitForAssertion(() => cut.FindAll(".nt-data-grid-page-size select option").Select(option => option.GetAttribute("value")).Should().Equal("2", "3"));
+        cut.WaitForAssertion(() => cut.FindAll(".nt-pagination-page-size select option").Select(option => option.GetAttribute("value")).Should().Equal("2", "3"));
     }
 
     [Fact]
@@ -1291,9 +1291,9 @@ public class NTDataGrid_Tests : BunitContext {
 
         cut.WaitForAssertion(() => {
             captured.Should().Contain(request => request.StartIndex == 2 && request.Count == 2);
-            cut.Find(".nt-data-grid-pagination-buttons .current-page").TextContent.Should().Contain("2");
-            cut.Find(".nt-data-grid-pagination-buttons .pagination-previous-page").GetAttribute("href").Should().Contain("ntdg-page=1");
-            cut.Find(".nt-data-grid-pagination-buttons .pagination-previous-page").GetAttribute("href").Should().NotContain("ntdg-pageSize");
+            cut.Find(".nt-pagination-buttons .current-page").TextContent.Should().Contain("2");
+            cut.Find(".nt-pagination-buttons .pagination-previous-page").GetAttribute("href").Should().Contain("ntdg-page=1");
+            cut.Find(".nt-pagination-buttons .pagination-previous-page").GetAttribute("href").Should().NotContain("ntdg-pageSize");
         });
     }
 
@@ -1373,7 +1373,7 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.ChildContent, DefaultColumns));
         cut.WaitForAssertion(() => cut.FindAll("tbody tr").Should().HaveCount(2));
         var callsBeforeInvalidInput = providerCalls;
-        var selector = cut.Find(".nt-data-grid-page-size select");
+        var selector = cut.Find(".nt-pagination-page-size select");
 
         selector.Change("invalid");
         selector.Change("0");

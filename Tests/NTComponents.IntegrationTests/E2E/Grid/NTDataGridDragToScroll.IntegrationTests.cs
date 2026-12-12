@@ -136,7 +136,7 @@ public class NTDataGridDragToScroll_IntegrationTests : IAsyncLifetime {
         await page.SetViewportSizeAsync(width, 844);
         await page.GotoAsync($"{_fixture.ServerAddress}/static-paginated-grid");
         // The drag handlers attach when NTComponents.lib.module.js loads, which also defines this global.
-        await page.WaitForFunctionAsync("() => typeof window.NTComponents?.jumpToGridPage === 'function'");
+        await page.WaitForFunctionAsync("() => typeof window.NTComponents?.jumpToPage === 'function'");
         var widths = await page.Locator(".nt-data-grid-scroll").EvaluateAsync<double[]>("strip => [strip.scrollWidth, strip.clientWidth]");
         if (expectOverflow) {
             (widths[0] - widths[1]).Should().BeGreaterThan(_dragDistance, $"the fixture's table must be wider than the grid for a drag to scroll it (scroll {widths[0]}px, visible {widths[1]}px)");
