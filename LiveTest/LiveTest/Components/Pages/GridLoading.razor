@@ -1,0 +1,60 @@
+@page "/gridLoading"
+@using NTComponents
+@rendermode InteractiveServer
+
+<main style="display: grid; gap: 24px; padding: 16px;">
+    <header>
+        <h1>NTDataGrid loading</h1>
+        <p>Each provider waits @(Delay ?? 2000) ms before answering. The grids show placeholder rows until then, and "No data" only after an empty response. Add <code>?data=true</code> to return rows instead.</p>
+    </header>
+
+    <NTDataGrid TItem="DataGridItem" ItemsProvider="Provider" Caption="Paginated provider" QueryParameterPrefix="paged" ShowPagination="true" PageSize="5" PageSizeOptions="@PageSizes">
+        <NTPropertyColumn TItem="DataGridItem" TValue="int" Title="Id" Property="item => item.Id" Width="96px" />
+        <NTPropertyColumn TItem="DataGridItem" TValue="string" Title="Customer" Property="item => item.Customer" />
+    </NTDataGrid>
+
+    <NTDataGrid TItem="DataGridItem" ItemsProvider="Provider" Caption="Unpaged provider" QueryParameterPrefix="unpaged" PageSize="8">
+        <NTPropertyColumn TItem="DataGridItem" TValue="int" Title="Id" Property="item => item.Id" Width="96px" />
+        <NTPropertyColumn TItem="DataGridItem" TValue="string" Title="Customer" Property="item => item.Customer" />
+    </NTDataGrid>
+
+    <NTDataGrid TItem="DataGridItem" ItemsProvider="Provider" Caption="Virtualized provider" QueryParameterPrefix="virtual" Virtualize="true" VirtualizationInitialItemCount="6">
+        <NTPropertyColumn TItem="DataGridItem" TValue="int" Title="Id" Property="item => item.Id" Width="96px" />
+        <NTPropertyColumn TItem="DataGridItem" TValue="string" Title="Customer" Property="item => item.Customer" />
+    </NTDataGrid>
+</main>
+
+@code {
+    private static readonly IReadOnlyList<int> PageSizes = [5, 10];
+    private static readonly string[] Names = ["Avery", "Blake", "Casey", "Drew", "Emery", "Finley", "Harper", "Jordan"];
+    private static readonly DataGridItem[] Items = Enumerable.Range(1, 40).Select(index => new DataGridItem(index, Names[index * 5 % Names.Length])).ToArray();
+
+    [SupplyParameterFromQuery]
+    public int? Delay { get; set; }
+
+    [SupplyParameterFromQuery(Name = "data")]
+    public bool ReturnData { get; set; }
+
+    private async ValueTask<NTItemsProviderResult<DataGridItem>> Provider(NTDataGridItemsProviderRequest<DataGridItem> request) {
+        await Task.Delay(Math.Max(0, Delay ?? 2000), request.CancellationToken);
+        return ReturnData
+            ? new NTItemsProviderResult<DataGridItem>(Sort(Items, request.Sorts).Skip(request.StartIndex).Take(request.Count ?? Items.Length).ToArray(), Items.Length)
+            : new NTItemsProviderResult<DataGridItem>([], 0);
+    }
+
+    // Applies the last sort first, so the first sort the grid sends is the primary order.
+    private static IEnumerable<DataGridItem> Sort(IEnumerable<DataGridItem> source, IReadOnlyList<NTSortDescriptor> sorts) {
+        foreach (var sort in sorts.Reverse()) {
+            var descending = sort.Direction == SortDirection.Descending;
+            source = sort.PropertyName switch {
+                nameof(DataGridItem.Id) => descending ? source.OrderByDescending(item => item.Id) : source.OrderBy(item => item.Id),
+                nameof(DataGridItem.Customer) => descending ? source.OrderByDescending(item => item.Customer) : source.OrderBy(item => item.Customer),
+                _ => source
+            };
+        }
+
+        return source;
+    }
+
+    public sealed record DataGridItem(int Id, string Customer);
+}
