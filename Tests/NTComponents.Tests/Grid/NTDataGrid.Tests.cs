@@ -717,6 +717,92 @@ public class NTDataGrid_Tests : BunitContext {
         });
     }
 
+    [Theory]
+    [InlineData(true, 5)]
+    [InlineData(false, 7)]
+    public void PendingProvider_Shows_Placeholder_Rows_Until_An_Empty_Response(bool showPagination, int pageSize) {
+        var pending = new TaskCompletionSource<NTItemsProviderResult<TestGridItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cut = Render<NTDataGrid<TestGridItem>>(parameters => parameters
+            .Add(grid => grid.ItemsProvider, _ => new ValueTask<NTItemsProviderResult<TestGridItem>>(pending.Task))
+            .Add(grid => grid.ShowPagination, showPagination)
+            .Add(grid => grid.PageSize, pageSize)
+            .Add(grid => grid.ChildContent, DefaultColumns));
+
+        cut.FindAll(".nt-data-grid-row-placeholder").Should().HaveCount(pageSize);
+        cut.FindAll(".nt-data-grid-row-empty").Should().BeEmpty();
+        cut.Find("table").GetAttribute("aria-busy").Should().Be("true");
+        var placeholder = cut.Find(".nt-data-grid-row-placeholder");
+        placeholder.GetAttribute("aria-hidden").Should().Be("true");
+        placeholder.HasAttribute("data-nt-virtualize-size").Should().BeFalse();
+        placeholder.QuerySelector("td")!.GetAttribute("colspan").Should().Be("3");
+
+        pending.SetResult(new NTItemsProviderResult<TestGridItem>([], 0));
+
+        cut.WaitForAssertion(() => {
+            cut.FindAll(".nt-data-grid-row-placeholder").Should().BeEmpty();
+            cut.Find(".nt-data-grid-row-empty").TextContent.Should().Contain("No data");
+            cut.Find("table").HasAttribute("aria-busy").Should().BeFalse();
+        });
+    }
+
+    [Theory]
+    [InlineData(".pagination-next-page")]
+    [InlineData(".nt-data-grid-sort-link")]
+    public void Changing_The_Page_Or_Sort_Fades_The_Shown_Rows_Under_A_Progress_Bar(string control) {
+        var items = Enumerable.Range(1, 6).Select(index => new TestGridItem(index, $"Item {index}", new DateOnly(2026, 1, index), index)).ToArray();
+        var pending = new TaskCompletionSource<NTItemsProviderResult<TestGridItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hold = false;
+        var cut = Render<NTDataGrid<TestGridItem>>(parameters => parameters
+            .Add(grid => grid.ItemsProvider, request => hold
+                ? new ValueTask<NTItemsProviderResult<TestGridItem>>(pending.Task)
+                : ValueTask.FromResult(new NTItemsProviderResult<TestGridItem>(items.Take(3).ToArray(), items.Length)))
+            .Add(grid => grid.ShowPagination, true)
+            .Add(grid => grid.PageSize, 3)
+            .Add(grid => grid.ChildContent, DefaultColumns));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Item 1"));
+        cut.FindAll(".nt-data-grid-progress").Should().BeEmpty();
+        hold = true;
+
+        cut.Find(control).Click();
+
+        cut.WaitForAssertion(() => {
+            cut.Find(".nt-data-grid").ClassList.Should().Contain("nt-data-grid-loading");
+            cut.Find(".nt-data-grid-progress").GetAttribute("aria-label").Should().Be("Loading rows");
+            cut.Find("table").GetAttribute("aria-busy").Should().Be("true");
+        });
+        cut.Markup.Should().Contain("Item 1");
+        cut.FindAll(".nt-data-grid-row-placeholder").Should().BeEmpty();
+
+        pending.SetResult(new NTItemsProviderResult<TestGridItem>(items.Skip(3).ToArray(), items.Length));
+
+        cut.WaitForAssertion(() => {
+            cut.Markup.Should().Contain("Item 4");
+            cut.Find(".nt-data-grid").ClassList.Should().NotContain("nt-data-grid-loading");
+            cut.FindAll(".nt-data-grid-progress").Should().BeEmpty();
+        });
+    }
+
+    [Fact]
+    public async Task Virtualized_Grid_Shows_Initial_Item_Count_Of_Placeholders_Until_An_Empty_Response() {
+        var cut = Render<NTDataGrid<TestGridItem>>(parameters => parameters
+            .Add(grid => grid.ItemsProvider, _ => ValueTask.FromResult(new NTItemsProviderResult<TestGridItem>([], 0)))
+            .Add(grid => grid.Virtualize, true)
+            .Add(grid => grid.VirtualizationInitialItemCount, 6)
+            .Add(grid => grid.ChildContent, DefaultColumns));
+
+        // The browser measurement makes the first request, so nothing has answered yet.
+        cut.FindAll(".nt-data-grid-row-placeholder").Should().HaveCount(6);
+        cut.FindAll(".nt-data-grid-row-empty").Should().BeEmpty();
+
+        await cut.InvokeAsync(() => cut.FindComponent<NTVirtualize<TestGridItem>>().Instance.LoadItems(0, 0, 0, 6));
+
+        cut.WaitForAssertion(() => {
+            cut.FindAll(".nt-data-grid-row-placeholder").Should().BeEmpty();
+            cut.Find(".nt-data-grid-row-empty").TextContent.Should().Contain("No data");
+            cut.Find("table").HasAttribute("aria-busy").Should().BeFalse();
+        });
+    }
+
     [Fact]
     public void Header_Sort_Control_Replaces_Url_Without_Navigating_When_Interactive() {
         var navigationManager = (BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
