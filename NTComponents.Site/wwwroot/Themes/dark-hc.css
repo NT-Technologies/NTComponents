@@ -1,4 +1,5 @@
 :root {
+    color-scheme: dark;
     --nt-color-primary: rgb(255 236 232);
     --nt-color-surface-tint: rgb(255 180 166);
     --nt-color-on-primary: rgb(0 0 0);

@@ -225,7 +225,7 @@ function generateThemeFile(request: ThemeGenerationRequest, definition: typeof s
 
   return {
     name: definition.name,
-    content: toCss(properties),
+    content: toCss(properties, definition.isDark),
     tokenCount: Object.keys(properties).length,
     properties,
   };
@@ -404,7 +404,8 @@ function toKebabCase(value: string): string {
   return value.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
-function toCss(properties: Record<string, string>): string {
+// color-scheme gives native controls, scrollbars, and form fields the theme's light or dark look.
+function toCss(properties: Record<string, string>, isDark: boolean): string {
   const declarations = Object.entries(properties).map(([name, value]) => `    ${name}: ${value};`).join("\r\n");
-  return `:root {\r\n${declarations}\r\n}\r\n`;
+  return `:root {\r\n    color-scheme: ${isDark ? "dark" : "light"};\r\n${declarations}\r\n}\r\n`;
 }

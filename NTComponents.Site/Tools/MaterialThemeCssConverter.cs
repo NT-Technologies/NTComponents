@@ -7,12 +7,12 @@ internal static partial class MaterialThemeCssConverter {
     private const string ExtendedColorPrefix = "--md-extended-color-";
     private const string SystemColorPrefix = "--md-sys-color-";
     private static readonly ThemeDefinition[] _themes = [
-        new("light.css", ".light"),
-        new("light-mc.css", ".light-medium-contrast"),
-        new("light-hc.css", ".light-high-contrast"),
-        new("dark.css", ".dark"),
-        new("dark-mc.css", ".dark-medium-contrast"),
-        new("dark-hc.css", ".dark-high-contrast")
+        new("light.css", ".light", "light"),
+        new("light-mc.css", ".light-medium-contrast", "light"),
+        new("light-hc.css", ".light-high-contrast", "light"),
+        new("dark.css", ".dark", "dark"),
+        new("dark-mc.css", ".dark-medium-contrast", "dark"),
+        new("dark-hc.css", ".dark-high-contrast", "dark")
     ];
 
     internal static IReadOnlyList<ThemeCssFile> ConvertFiles(IEnumerable<MaterialThemeSourceFile> sourceFiles) {
@@ -62,7 +62,8 @@ internal static partial class MaterialThemeCssConverter {
         }
 
         var output = new StringBuilder(4096);
-        output.Append(":root {\r\n");
+        // color-scheme gives native controls, scrollbars, and form fields the theme's light or dark look.
+        output.Append(":root {\r\n    color-scheme: ").Append(theme.ColorScheme).Append(";\r\n");
         foreach (var property in properties) {
             output.Append("    ").Append(property.Key).Append(": ").Append(property.Value).Append(";\r\n");
         }
@@ -101,7 +102,7 @@ internal static partial class MaterialThemeCssConverter {
     [GeneratedRegex(@"(?<name>--[a-zA-Z0-9_-]+)\s*:\s*(?<value>[^;{}]+);", RegexOptions.CultureInvariant)]
     private static partial Regex CustomPropertyRegex();
 
-    private sealed record ThemeDefinition(string FileName, string Selector);
+    private sealed record ThemeDefinition(string FileName, string Selector, string ColorScheme);
 }
 
 internal sealed record MaterialThemeSourceFile(string Name, string Content);
