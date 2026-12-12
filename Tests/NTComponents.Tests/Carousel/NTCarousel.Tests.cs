@@ -105,6 +105,62 @@ public class NTCarousel_Tests : BunitContext {
     }
 
     [Fact, Trait("Component", "Carousel")]
+    public void ShowIndicators_Renders_The_Row_The_Page_Script_Fills_Below_The_Viewport() {
+        var cut = Render<NTCarousel>(parameters => parameters
+            .Add(component => component.AriaLabel, "Highlights")
+            .Add(component => component.ShowIndicators, true)
+            .AddChildContent(BuildItems(("One", null), ("Two", null))));
+
+        var row = cut.Find("nt-carousel > [data-carousel-indicators]");
+        row.ClassList.Should().Contain("nt-carousel-indicators");
+        row.GetAttribute("role").Should().Be("group");
+        row.GetAttribute("aria-label").Should().Be("Highlights items");
+        row.PreviousElementSibling!.HasAttribute("data-carousel-viewport").Should().BeTrue();
+        row.Children.Should().BeEmpty("the page script adds one dot per item, in static SSR as well");
+        RenderCarousel(BuildItems(("One", null))).FindAll("[data-carousel-indicators]").Should().BeEmpty();
+    }
+
+    [Fact, Trait("Component", "Carousel")]
+    public void Indicator_Colors_Set_The_Progress_And_Track_Variables_Only_When_Given() {
+        var custom = Render<NTCarousel>(parameters => parameters
+            .Add(component => component.AriaLabel, "Highlights")
+            .Add(component => component.ShowIndicators, true)
+            .Add(component => component.IndicatorProgressColor, NTColor.Tertiary)
+            .Add(component => component.IndicatorTrackColor, NTColor.SurfaceContainerHighest)
+            .AddChildContent(BuildItems(("One", null), ("Two", null))));
+        var plain = RenderCarousel(BuildItems(("One", null)));
+
+        var style = custom.Find("nt-carousel").GetAttribute("style");
+        style.Should().Contain("--nt-carousel-indicator-progress-color:var(--nt-color-tertiary)");
+        style.Should().Contain("--nt-carousel-indicator-track-color:var(--nt-color-surface-container-highest)");
+        plain.Find("nt-carousel").GetAttribute("style").Should().NotContain("--nt-carousel-indicator");
+    }
+
+    [Fact, Trait("Component", "Carousel")]
+    public void Loop_Tells_The_Page_Script_To_Loop() {
+        var looping = Render<NTCarousel>(parameters => parameters
+            .Add(component => component.AriaLabel, "Highlights")
+            .Add(component => component.Loop, true)
+            .AddChildContent(BuildItems(("One", null), ("Two", null))));
+
+        looping.Find("nt-carousel").GetAttribute("data-loop").Should().Be("true");
+        RenderCarousel(BuildItems(("One", null))).Find("nt-carousel").GetAttribute("data-loop").Should().Be("false");
+    }
+
+    [Theory, Trait("Component", "Carousel")]
+    [InlineData(null, null)]
+    [InlineData(true, "true")]
+    [InlineData(false, "false")]
+    public void PauseOnHover_Is_Passed_To_The_Page_Script_Only_When_Set(bool? pauseOnHover, string? expected) {
+        var cut = Render<NTCarousel>(parameters => parameters
+            .Add(component => component.AriaLabel, "Highlights")
+            .Add(component => component.PauseOnHover, pauseOnHover)
+            .AddChildContent(BuildItems(("One", null), ("Two", null))));
+
+        cut.Find("nt-carousel").GetAttribute("data-pause-on-hover").Should().Be(expected);
+    }
+
+    [Fact, Trait("Component", "Carousel")]
     public void Does_Not_Render_Embedded_Navigation_Controls() {
         var cut = RenderCarousel(BuildItems(("One", null), ("Two", null)));
 

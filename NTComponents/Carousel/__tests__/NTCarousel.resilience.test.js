@@ -65,7 +65,7 @@ describe('NTCarousel autoplay resilience', () => {
     return { cancel, flush, frames, request };
   }
 
-  function createCarousel({ count = 6, intervalSeconds = 1, snapping = true, width = 390, label = `Autoplay resilience carousel ${++carouselCount}` } = {}) {
+  function createCarousel({ count = 6, indicators = false, intervalSeconds = 1, snapping = true, width = 390, label = `Autoplay resilience carousel ${++carouselCount}` } = {}) {
     const carousel = document.createElement('nt-carousel');
     carousel.setAttribute('aria-label', label);
     carousel.dataset.layout = 'multi-browse';
@@ -100,10 +100,16 @@ describe('NTCarousel autoplay resilience', () => {
 
     viewport.appendChild(track);
     carousel.append(control, viewport);
+    if (indicators) {
+      const row = document.createElement('div');
+      row.dataset.carouselIndicators = '';
+      carousel.appendChild(row);
+    }
     document.body.appendChild(carousel);
     const dotNetRef = { invokeMethodAsync: jest.fn(() => Promise.resolve()) };
     carousel.update(dotNetRef);
-    return { carousel, control, dotNetRef, items: [...track.children], viewport };
+    const dots = () => [...carousel.querySelectorAll('[data-carousel-indicator]')];
+    return { carousel, control, dotNetRef, dots, items: [...track.children], viewport };
   }
 
   function dispatchReducedMotionChange(matches) {
@@ -139,6 +145,178 @@ describe('NTCarousel autoplay resilience', () => {
     expect(animateToIndex).not.toHaveBeenCalled();
     jest.advanceTimersByTime(1);
     expect(animateToIndex).toHaveBeenCalledTimes(1);
+  });
+
+  test('indicator dots mark the current item, move to a clicked item, and ignore clicks on the current one', () => {
+    installAnimationFrameQueue();
+    const { carousel, dots } = createCarousel({ count: 4, indicators: true });
+    const animateToIndex = jest.spyOn(carousel, 'animateToIndex');
+
+    expect(dots().map(dot => dot.getAttribute('aria-label'))).toEqual(['Show item 1 of 4', 'Show item 2 of 4', 'Show item 3 of 4', 'Show item 4 of 4']);
+    expect(dots().map(dot => dot.tabIndex)).toEqual([-1, -1, -1, -1]);
+    expect(dots().map(dot => dot.getAttribute('aria-current'))).toEqual(['true', null, null, null]);
+
+    dots()[0].click();
+    expect(animateToIndex).not.toHaveBeenCalled();
+
+    dots()[2].querySelector('.nt-carousel-indicator-dot').click();
+    expect(animateToIndex).toHaveBeenCalledWith(2);
+    expect(dots().map(dot => dot.hasAttribute('data-active'))).toEqual([false, false, true, false]);
+  });
+
+  test('without autoplay the dots show no progress', () => {
+    const { carousel } = createCarousel({ indicators: true });
+    delete carousel.dataset.autoPlayInterval;
+    carousel.update();
+
+    expect(carousel.querySelector('[data-carousel-indicators]').hasAttribute('data-autoplay')).toBe(false);
+  });
+
+  test('with dots shown, hovering the carousel keeps rotating', () => {
+    installAnimationFrameQueue();
+    const { carousel } = createCarousel({ indicators: true });
+    const row = carousel.querySelector('[data-carousel-indicators]');
+
+    carousel.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(carousel.autoPlayTimer).not.toBeNull();
+    expect(row.hasAttribute('data-autoplay-running')).toBe(true);
+    expect(row.style.getPropertyValue('--nt-carousel-autoplay-duration')).toBe('1000ms');
+
+    const timer = carousel.autoPlayTimer;
+    carousel.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(carousel.autoPlayTimer).toBe(timer);
+  });
+
+  test('with dots and PauseOnHover, hovering freezes the progress and leaving continues it, even after holding a dot', () => {
+    installAnimationFrameQueue();
+    const { carousel, dots } = createCarousel({ indicators: true });
+    carousel.dataset.pauseOnHover = 'true';
+    const animateToIndex = jest.spyOn(carousel, 'animateToIndex').mockImplementation(() => {});
+    const row = carousel.querySelector('[data-carousel-indicators]');
+    const progress = () => dots()[0].querySelector('.nt-carousel-indicator-progress');
+
+    jest.advanceTimersByTime(400);
+    carousel.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    expect(row.hasAttribute('data-autoplay-running')).toBe(false);
+
+    dots()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }));
+    dots()[0].dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }));
+    jest.advanceTimersByTime(5000);
+    expect(animateToIndex).not.toHaveBeenCalled();
+    expect(carousel.autoPlayTimer).toBeNull();
+
+    carousel.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    expect(row.hasAttribute('data-autoplay-running')).toBe(true);
+    expect(progress().style.animationDelay).toBe('-400ms');
+    jest.advanceTimersByTime(599);
+    expect(animateToIndex).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(animateToIndex).toHaveBeenCalledTimes(1);
+  });
+
+  test('PauseOnHover false keeps rotating under the pointer, and touch never counts as hover', () => {
+    installAnimationFrameQueue();
+    const plain = createCarousel();
+    plain.carousel.dataset.pauseOnHover = 'false';
+    const timer = plain.carousel.autoPlayTimer;
+    plain.carousel.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    expect(plain.carousel.autoPlayTimer).toBe(timer);
+
+    const touched = createCarousel();
+    touched.carousel.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+    expect(touched.carousel.autoPlayTimer).not.toBeNull();
+  });
+
+  test('holding the carousel freezes rotation and a release on the same item continues it', () => {
+    installAnimationFrameQueue();
+    const { carousel, dots, viewport } = createCarousel({ indicators: true });
+    const animateToIndex = jest.spyOn(carousel, 'animateToIndex').mockImplementation(() => {});
+    const row = carousel.querySelector('[data-carousel-indicators]');
+
+    jest.advanceTimersByTime(300);
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch' }));
+    expect(row.hasAttribute('data-autoplay-running')).toBe(false);
+    jest.advanceTimersByTime(4000);
+    expect(animateToIndex).not.toHaveBeenCalled();
+
+    viewport.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch' }));
+    expect(dots()[0].querySelector('.nt-carousel-indicator-progress').style.animationDelay).toBe('-300ms');
+    jest.advanceTimersByTime(699);
+    expect(animateToIndex).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(animateToIndex).toHaveBeenCalledWith(1);
+  });
+
+  test('with dots shown, pressing a slide keeps the current dot and only pauses while pressed', () => {
+    installAnimationFrameQueue();
+    const { carousel, control, dots, items, viewport } = createCarousel({ indicators: true });
+
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, pointerType: 'touch' }));
+    items[3].focus();
+    expect(dots().map(dot => dot.hasAttribute('data-active'))).toEqual([true, false, false, false, false, false]);
+    expect(control.textContent).toBe('Pause rotation');
+    expect(carousel.autoPlayTimer).toBeNull();
+
+    viewport.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 5, pointerType: 'touch' }));
+    expect(carousel.autoPlayTimer).not.toBeNull();
+
+    items[3].blur();
+    items[2].focus();
+    expect(control.textContent).toBe('Start rotation');
+  });
+
+  test('an enhanced navigation patch rebuilds the dots without restarting the interval', () => {
+    installAnimationFrameQueue();
+    const { carousel, dots } = createCarousel({ indicators: true });
+    const row = carousel.querySelector('[data-carousel-indicators]');
+    const timer = carousel.autoPlayTimer;
+
+    jest.advanceTimersByTime(250);
+    row.replaceChildren();
+    for (const name of ['data-autoplay', 'data-autoplay-running', 'style']) row.removeAttribute(name);
+    carousel.update();
+
+    expect(carousel.autoPlayTimer).toBe(timer);
+    expect(dots()).toHaveLength(6);
+    expect(dots()[0].hasAttribute('data-active')).toBe(true);
+    expect(row.hasAttribute('data-autoplay')).toBe(true);
+    expect(row.hasAttribute('data-autoplay-running')).toBe(true);
+    expect(dots()[0].querySelector('.nt-carousel-indicator-progress').style.animationDelay).toBe('-250ms');
+  });
+
+  test('holding the current dot freezes rotation and letting go continues the interval where it stopped', () => {
+    installAnimationFrameQueue();
+    const { carousel, dots } = createCarousel({ indicators: true });
+    const animateToIndex = jest.spyOn(carousel, 'animateToIndex').mockImplementation(() => {});
+    const row = carousel.querySelector('[data-carousel-indicators]');
+
+    jest.advanceTimersByTime(400);
+    dots()[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 3, pointerType: 'mouse' }));
+    expect(dots()[0].hasAttribute('data-held')).toBe(true);
+    expect(row.hasAttribute('data-autoplay-running')).toBe(false);
+    jest.advanceTimersByTime(5000);
+    expect(animateToIndex).not.toHaveBeenCalled();
+
+    dots()[0].dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3, pointerType: 'mouse' }));
+    expect(dots()[0].hasAttribute('data-held')).toBe(false);
+    expect(row.hasAttribute('data-autoplay-running')).toBe(true);
+    expect(dots()[0].querySelector('.nt-carousel-indicator-progress').style.animationDelay).toBe('-400ms');
+    jest.advanceTimersByTime(599);
+    expect(animateToIndex).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(animateToIndex).toHaveBeenCalledWith(1);
+  });
+
+  test('pressing another dot does not hold rotation, and focusing a dot does not pause it', () => {
+    installAnimationFrameQueue();
+    const { carousel, control, dots } = createCarousel({ indicators: true });
+
+    dots()[2].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 4, pointerType: 'mouse' }));
+    expect(carousel.autoPlayTimer).not.toBeNull();
+
+    dots()[2].focus();
+    expect(control.textContent).toBe('Pause rotation');
+    expect(carousel.autoPlayTimer).not.toBeNull();
   });
 
   test('focus pause survives hover and visibility recovery until the user explicitly restarts rotation', async () => {
@@ -188,7 +366,7 @@ describe('NTCarousel autoplay resilience', () => {
     expect(carousel.animationFrame).not.toBeNull();
     const activeFrame = carousel.animationFrame;
 
-    viewport.dispatchEvent(new WheelEvent('wheel'));
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
     expect(carousel.animationFrame).toBeNull();
     expect(animationFrames.cancel).toHaveBeenCalledWith(activeFrame);
     expect(carousel.autoPlayTimer).not.toBeNull();
@@ -199,13 +377,27 @@ describe('NTCarousel autoplay resilience', () => {
     expect(jest.getTimerCount()).toBe(1);
   });
 
+  test('scrolling the page past the carousel leaves the rotation and its transition alone', () => {
+    installAnimationFrameQueue();
+    const { carousel, viewport } = createCarousel();
+    jest.advanceTimersByTime(1000);
+    const activeFrame = carousel.animationFrame;
+    expect(activeFrame).not.toBeNull();
+
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120 }));
+    expect(carousel.animationFrame).toBe(activeFrame);
+
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, shiftKey: true }));
+    expect(carousel.animationFrame).toBeNull();
+  });
+
   test('a canceled animation frame cannot mutate scroll state if its callback arrives late', () => {
     const animationFrames = installAnimationFrameQueue();
     const { carousel, viewport } = createCarousel();
 
     jest.advanceTimersByTime(1000);
     const staleCallback = animationFrames.frames.get(carousel.animationFrame);
-    viewport.dispatchEvent(new WheelEvent('wheel'));
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
     const scrollAfterCancellation = viewport.scrollLeft;
 
     staleCallback(performance.now() + 1000);
@@ -218,7 +410,7 @@ describe('NTCarousel autoplay resilience', () => {
     const { carousel, viewport } = createCarousel();
     const animateToIndex = jest.spyOn(carousel, 'animateToIndex').mockImplementation(() => {});
 
-    viewport.dispatchEvent(new WheelEvent('wheel'));
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 40 }));
     jest.advanceTimersByTime(2000);
 
     expect(animateToIndex).toHaveBeenCalledTimes(1);

@@ -51,6 +51,19 @@ public partial class NTCarousel {
     public RenderFragment ChildContent { get; set; } = default!;
 
     /// <summary>
+    ///     Gets or sets whether a row of dots below the carousel shows each item, highlights the current one, and moves to an item when
+    ///     its dot is clicked.
+    /// </summary>
+    /// <remarks>
+    ///     With <see cref="AutoPlayInterval" /> set, the current dot fills like a progress bar until the next item. Rotation pauses only
+    ///     while the current dot or the carousel is held, not on hover; letting go on the same item continues the progress where it
+    ///     stopped. The page script adds the dots, including in static server rendering, and the row keeps its height until it does.
+    ///     The dots stay out of the tab order: the items themselves take arrow keys, and the pause button stops rotation.
+    /// </remarks>
+    [Parameter]
+    public bool ShowIndicators { get; set; }
+
+    /// <summary>
     ///     Gets or sets whether scrolling settles on item keylines.
     /// </summary>
     [Parameter]
@@ -67,8 +80,24 @@ public partial class NTCarousel {
     public override string? ElementStyle => CssStyleBuilder.Create()
         .AddFromAdditionalAttributes(AdditionalAttributes)
         .AddVariable("nt-carousel-background-color", BackgroundColor.GetValueOrDefault(), BackgroundColor.HasValue)
+        .AddVariable("nt-carousel-indicator-progress-color", IndicatorProgressColor.GetValueOrDefault(), IndicatorProgressColor.HasValue)
+        .AddVariable("nt-carousel-indicator-track-color", IndicatorTrackColor.GetValueOrDefault(), IndicatorTrackColor.HasValue)
         .AddVariable("nt-carousel-height", $"{ItemHeight}px")
         .Build();
+
+    /// <summary>
+    ///     Gets or sets the color of the current dot and of its progress fill when <see cref="ShowIndicators" /> is on. Defaults to the
+    ///     primary color.
+    /// </summary>
+    [Parameter]
+    public NTColor? IndicatorProgressColor { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the color of the track the current dot's progress fills during autoplay. Defaults to on-surface-variant at 30%
+    ///     opacity. Pick a color that contrasts with <see cref="IndicatorProgressColor" />.
+    /// </summary>
+    [Parameter]
+    public NTColor? IndicatorTrackColor { get; set; }
 
     /// <summary>
     ///     Gets or sets whether the carousel uses a named region landmark instead of a group.
@@ -84,6 +113,31 @@ public partial class NTCarousel {
 
     /// <inheritdoc />
     public override string? JsModulePath => "./_content/NTComponents/Carousel/NTCarousel.razor.js";
+
+    /// <summary>
+    ///     Gets or sets whether hovering the carousel with a mouse or pen pauses <see cref="AutoPlayInterval" /> rotation until the
+    ///     pointer leaves. When not set, hovering pauses rotation unless <see cref="ShowIndicators" /> is on, where the current dot's
+    ///     progress keeps running.
+    /// </summary>
+    /// <remarks>
+    ///     With dots shown, a hover pause freezes the current dot's progress and continues it when the pointer leaves; without them,
+    ///     a fresh interval starts. Touch has no hover: holding the carousel pauses it instead. Works in static server rendering.
+    /// </remarks>
+    [Parameter]
+    public bool? PauseOnHover { get; set; }
+
+    /// <summary>
+    ///     Gets or sets whether the carousel loops endlessly: the first item follows the last, in both directions, when dragging,
+    ///     swiping, using arrow keys or dots, and during autoplay.
+    /// </summary>
+    /// <remarks>
+    ///     The page script runs the loop, including in static server rendering; before it runs, the items scroll as a normal row. A
+    ///     loop needs at least two items. When there are too few to fill every visible slot plus the ones entering and leaving, the
+    ///     script adds copies of the items that are inert and hidden from assistive technology, so only the real items take focus,
+    ///     handle clicks, and get dots.
+    /// </remarks>
+    [Parameter]
+    public bool Loop { get; set; }
 
     /// <summary>
     ///     Gets or sets the optional maximum width of a large item in CSS pixels.

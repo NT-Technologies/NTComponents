@@ -2,6 +2,9 @@
             AriaLabel="Promotions"
             Appearance="CarouselAppearance.Hero"
             AutoPlayInterval="4"
+            ShowIndicators="true"
+            Loop="true"
+            PauseOnHover="true"
             ItemHeight="180"
             OnIndexChanged="@(index => _index = index)">
     @for (var i = 0; i < _promos.Length; i++) {
