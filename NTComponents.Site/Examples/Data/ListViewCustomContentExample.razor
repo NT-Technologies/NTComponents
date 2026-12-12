@@ -1,0 +1,34 @@
+<NTListView TItem="Track"
+            Items="_tracks"
+            AriaLabel="Choose tracks to download"
+            SelectionMode="NTViewSelectionMode.Multiple"
+            ItemDisabled="track => !track.Available"
+        AllowReorder="true"
+        OnItemMoved="args => args.ApplyTo(_tracks)"
+        @bind-SelectedItems="_selectedTracks">
+    <div style="display: flex; align-items: center; gap: 16px; min-block-size: 56px;">
+        <span style="inline-size: 24px; text-align: end; color: var(--nt-color-on-surface-variant); font-variant-numeric: tabular-nums;">@(context.Index + 1)</span>
+        <div style="display: flex; flex: 1 1 auto; flex-direction: column; min-inline-size: 0;">
+            <span>@context.Item.Title</span>
+            <span style="font-size: var(--nt-sys-typescale-body-medium-size, 14px); color: var(--nt-color-on-surface-variant);">
+                @context.Item.Artist · @context.Item.Length@(context.Disabled ? " · Not available offline" : null)
+            </span>
+        </div>
+        @* Custom content draws its own selection cue, so selection isn't shown by color alone. *@
+        <MaterialIcon Icon="@(context.Selected ? MaterialIcon.DownloadDone : MaterialIcon.Download)" aria-hidden="true" />
+    </div>
+</NTListView>
+<p>Tracks to download: @(_selectedTracks.Count == 0 ? "none" : string.Join(", ", _selectedTracks.Select(track => track.Title)))</p>
+
+@code {
+    private readonly List<Track> _tracks = [
+        new Track("Clair de Lune", "Claude Debussy", "5:02", true),
+        new Track("Gymnopédie No. 1", "Erik Satie", "3:05", true),
+        new Track("The Lark Ascending", "Ralph Vaughan Williams", "15:48", false),
+        new Track("Spiegel im Spiegel", "Arvo Pärt", "8:23", true)
+    ];
+
+    private IReadOnlyCollection<Track> _selectedTracks = [];
+
+    private sealed record Track(string Title, string Artist, string Length, bool Available);
+}

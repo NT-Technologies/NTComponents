@@ -1,0 +1,129 @@
+@namespace NTComponents
+@typeparam TItem where TItem : class
+@inherits NTItemsViewBase<TItem, NTListView<TItem>>
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Rendering
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using NTComponents.Core
+
+<nt-list-view @attributes="AdditionalAttributes"
+         id="@ElementId"
+         lang="@ElementLang"
+         title="@ElementTitle"
+         class="@ElementClass"
+         style="@ElementStyle"
+         data-reorder="@(AllowReorder ? "true" : null)"
+         data-count="@TotalItemCount"
+         data-announcement="@(AllowReorder ? ReorderAnnouncement : null)"
+         @ref="Element">
+    <div class="nt-list-view-scroll" style="@ScrollStyle">
+        <ul class="nt-list-view-items"
+            role="@(IsSelectable ? "listbox" : null)"
+            aria-label="@AriaLabel"
+            aria-multiselectable="@(SelectionMode == NTViewSelectionMode.Multiple ? "true" : null)">
+            @if (Virtualize) {
+                <NTVirtualize @key="_virtualizeVersion" @ref="_virtualizer"
+                              TItem="TItem"
+                              ItemsProvider="ProvideVirtualizedItemsAsync"
+                              ItemSize="ResolvedItemSize"
+                              MeasureItemSize="VirtualizationMeasureItemSize"
+                              OverscanCount="VirtualizationOverscanCount"
+                              ScrollDebounceMilliseconds="VirtualizationScrollDebounceMilliseconds"
+                              ItemKey="GetKey"
+                              MaxCachedItemCount="_maxIndexedItems"
+                              ScrollRestorationKey="@(string.IsNullOrWhiteSpace(QueryParameterPrefix) ? "scroll" : $"{QueryParameterPrefix}-scroll")"
+                              SpacerElement="li"
+                              ItemTemplate="RenderItemFragment"
+                              LoadingTemplate="RenderPlaceholder">
+                    <EmptyTemplate>
+                        <li class="nt-list-view-empty">@EmptyText</li>
+                    </EmptyTemplate>
+                </NTVirtualize>
+            }
+            else if (_loadedItems.Count > 0) {
+                @foreach (var item in _loadedItems) {
+                    RenderItem(__builder, item);
+                }
+            }
+            else {
+                <li class="nt-list-view-empty">@EmptyText</li>
+            }
+        </ul>
+    </div>
+    @if (AllowReorder) {
+        <span id="@ReorderHelpId" hidden>@ReorderInstructions</span>
+        <div class="nt-list-view-live" aria-live="polite" aria-atomic="true"></div>
+    }
+    @if (ShowPagination) {
+        <NTPagination class="nt-list-view-pagination"
+                      AriaLabel="@PaginationAriaLabel"
+                      PageIndex="_currentPageIndex"
+                      PageIndexChanged="GoToPageAsync"
+                      TotalItemCount="TotalItemCount"
+                      PageSize="CurrentPageSize"
+                      PageSizeChanged="ChangePageSizeAsync"
+                      PageSizeOptions="@(PageSizeOptions.Count > 0 ? [.. PageSizeOptions, StartingPageSize] : [])"
+                      PageSizeLabel="Items per page"
+                      PageHrefTemplate="@PageHrefTemplate" />
+    }
+</nt-list-view>
+@PageScript
+
+@code {
+    // Item markup stays in Razor (not builder code in the .cs file) so the elements get this component's CSS-isolation scope attribute.
+    private RenderFragment RenderItemFragment(TItem item) => __builder => RenderItem(__builder, item);
+
+    private void RenderItem(RenderTreeBuilder __builder, TItem item) {
+        var key = GetKey(item);
+        var index = GetIndex(item);
+        var disabled = IsDisabled(item);
+        var selected = IsSelected(item);
+        var href = disabled ? null : ItemHref?.Invoke(item);
+        var clickable = !disabled && href is null && (IsSelectable || OnItemClicked.HasDelegate);
+        var focusable = clickable || (AllowReorder && !disabled && href is null);
+        // Tab lands on the selected item, or on the first item; the page script moves the stop with the arrow keys.
+        var tabStop = HasSingleSelection ? selected : index == FirstShownIndex;
+        var itemClass = CssClassBuilder.Create("nt-list-item")
+            .AddClass("nt-list-item-interactive nt-ripple", clickable || href is not null)
+            .AddClass("nt-list-item-selected", selected)
+            .AddClass("nt-list-item-disabled", disabled)
+            .AddClass("nt-list-item-first", index >= 0 && index == FirstShownIndex)
+            .AddClass("nt-list-item-last", index >= 0 && index == LastShownIndex)
+            .Build();
+        <li @key="key"
+            class="@itemClass"
+            role="@(IsSelectable ? "option" : null)"
+            aria-selected="@(IsSelectable ? selected ? "true" : "false" : null)"
+            aria-disabled="@(disabled ? "true" : null)"
+            aria-describedby="@(AllowReorder && !disabled ? ReorderHelpId : null)"
+            tabindex="@(focusable ? tabStop ? "0" : "-1" : null)"
+            data-nt-view-index="@(index >= 0 ? (int?)index : null)"
+            data-nt-virtualize-index="@(Virtualize && VirtualizationMeasureItemSize && index >= 0 ? (int?)index : null)"
+            onclick="@(clickable ? (object)EventCallback.Factory.Create(this, () => ActivateItemAsync(item)) : null)">
+            @if (clickable || href is not null) {
+                @NTRipple.RenderHost()
+            }
+            @if (href is not null) {
+                <a class="nt-list-item-body nt-list-item-link" href="@href">@RenderContent(new NTViewItemContext<TItem>(item, index, selected, disabled))</a>
+            }
+            else {
+                <div class="nt-list-item-body">@RenderContent(new NTViewItemContext<TItem>(item, index, selected, disabled))</div>
+            }
+            @if (AllowReorder) {
+                <span class="nt-list-view-drag-handle" data-nt-view-drag-handle aria-hidden="true">
+                    <MaterialIcon Icon="@MaterialIcon.DragIndicator" />
+                </span>
+            }
+            @if (ReorderInputName is not null) {
+                <input type="hidden" name="@ReorderInputName" value="@Convert.ToString(key, CultureInfo.InvariantCulture)" />
+            }
+        </li>
+    }
+
+    private RenderFragment RenderPlaceholder(PlaceholderContext context) => @<li class="nt-list-item nt-list-item-placeholder"
+        aria-hidden="true"
+        data-nt-virtualize-placeholder="true"
+        data-nt-virtualize-size="@Math.Max(1, context.Size).ToString(CultureInfo.InvariantCulture)">
+        <NTSkeleton Shape="NTSkeletonShape.Rectangle" />
+    </li>;
+}

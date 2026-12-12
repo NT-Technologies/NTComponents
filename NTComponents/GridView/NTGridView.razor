@@ -1,0 +1,106 @@
+@namespace NTComponents
+@typeparam TItem where TItem : class
+@inherits NTItemsViewBase<TItem, NTGridView<TItem>>
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Rendering
+@using NTComponents.Core
+
+<nt-grid-view @attributes="AdditionalAttributes"
+              id="@ElementId"
+              lang="@ElementLang"
+              title="@ElementTitle"
+              class="@ElementClass"
+              style="@ElementStyle"
+              data-reorder="@(AllowReorder ? "true" : null)"
+              data-count="@TotalItemCount"
+              data-announcement="@(AllowReorder ? ReorderAnnouncement : null)"
+              data-has-more="@(HasMore && RendererInfo.IsInteractive ? "true" : null)"
+              data-prefetch-rows="@Math.Max(0, PrefetchRowCount)"
+              data-reset="@_resetVersion"
+              @ref="Element">
+    <div class="nt-grid-view-scroll">
+        <ul class="nt-grid-view-items"
+            role="@(IsSelectable ? "listbox" : null)"
+            aria-label="@AriaLabel"
+            aria-multiselectable="@(SelectionMode == NTViewSelectionMode.Multiple ? "true" : null)"
+            aria-busy="@(_loading ? "true" : null)">
+            @if (_loadedItems.Count > 0) {
+                @foreach (var item in _loadedItems) {
+                    RenderItem(__builder, item);
+                }
+            }
+            else if (!_loading) {
+                <li class="nt-grid-view-empty">@EmptyText</li>
+            }
+        </ul>
+        @if (HasMore || _loading) {
+            <div class="nt-grid-view-more">
+                @if (RendererInfo.IsInteractive || _loading) {
+                    <NTLoader Show="_loading" AriaLabel="@LoadingLabel" />
+                }
+                else {
+                    <a class="nt-grid-view-show-more" href="@ShowMoreHref">@ShowMoreText</a>
+                }
+            </div>
+        }
+    </div>
+    <NTFabButton class="nt-grid-view-back-to-top"
+                 Icon="MaterialIcon.ArrowUpward"
+                 AriaLabel="@BackToTopLabel"
+                 BackgroundColor="NTColor.SecondaryContainer"
+                 TextColor="NTColor.OnSecondaryContainer"
+                 data-nt-grid-view-back-to-top="true" />
+    @if (AllowReorder) {
+        <span id="@ReorderHelpId" hidden>@ReorderInstructions</span>
+        <div class="nt-grid-view-live" aria-live="polite" aria-atomic="true"></div>
+    }
+</nt-grid-view>
+@PageScript
+
+@code {
+    // Item markup stays in Razor (not builder code in the .cs file) so the elements get this component's CSS-isolation scope attribute.
+    private void RenderItem(RenderTreeBuilder __builder, TItem item) {
+        var key = GetKey(item);
+        var index = GetIndex(item);
+        var disabled = IsDisabled(item);
+        var selected = IsSelected(item);
+        var href = disabled ? null : ItemHref?.Invoke(item);
+        var clickable = !disabled && href is null && (IsSelectable || OnItemClicked.HasDelegate);
+        var focusable = clickable || (AllowReorder && !disabled && href is null);
+        // Tab lands on the selected item, or on the first item; the page script moves the stop with the arrow keys.
+        var tabStop = HasSingleSelection ? selected : index == 0;
+        var itemClass = CssClassBuilder.Create("nt-grid-view-item")
+            .AddClass("nt-grid-view-item-interactive nt-ripple", clickable || href is not null)
+            .AddClass("nt-grid-view-item-selected", selected)
+            .AddClass("nt-grid-view-item-disabled", disabled)
+            .Build();
+        <li @key="key"
+            id="@(index >= 0 ? ItemId(index) : null)"
+            class="@itemClass"
+            role="@(IsSelectable ? "option" : null)"
+            aria-selected="@(IsSelectable ? selected ? "true" : "false" : null)"
+            aria-disabled="@(disabled ? "true" : null)"
+            aria-describedby="@(AllowReorder && !disabled ? ReorderHelpId : null)"
+            tabindex="@(focusable ? tabStop ? "0" : "-1" : null)"
+            data-nt-view-index="@(index >= 0 ? (int?)index : null)"
+            onclick="@(clickable ? (object)EventCallback.Factory.Create(this, () => ActivateItemAsync(item)) : null)">
+            @if (clickable || href is not null) {
+                @NTRipple.RenderHost()
+            }
+            @if (href is not null) {
+                <a class="nt-grid-view-item-body nt-grid-view-item-link" href="@href">@RenderContent(new NTViewItemContext<TItem>(item, index, selected, disabled))</a>
+            }
+            else {
+                <div class="nt-grid-view-item-body">@RenderContent(new NTViewItemContext<TItem>(item, index, selected, disabled))</div>
+            }
+            @if (AllowReorder) {
+                <span class="nt-grid-view-drag-handle" data-nt-view-drag-handle aria-hidden="true">
+                    <MaterialIcon Icon="@MaterialIcon.DragIndicator" />
+                </span>
+            }
+            @if (ReorderInputName is not null) {
+                <input type="hidden" name="@ReorderInputName" value="@Convert.ToString(key, CultureInfo.InvariantCulture)" />
+            }
+        </li>
+    }
+}

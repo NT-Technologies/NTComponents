@@ -1,0 +1,18 @@
+<NTListView TItem="Contact"
+            Items="_contacts"
+            AriaLabel="Contacts by page"
+            ShowPagination="true"
+            PageSize="5"
+            QueryParameterPrefix="docs-list"
+            ShowDividers="true">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Email" />
+</NTListView>
+
+@code {
+    private static readonly IReadOnlyList<Contact> _contacts = Enumerable.Range(1, 42)
+        .Select(index => new Contact($"Contact {index:00}", $"contact{index:00}@example.com"))
+        .ToArray();
+
+    private sealed record Contact(string Name, string Email);
+}

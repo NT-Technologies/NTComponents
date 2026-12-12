@@ -1,0 +1,36 @@
+<div style="display: flex; flex-direction: column; block-size: 360px;">
+    <NTGridView TItem="Swatch"
+                Items="_swatches"
+                AriaLabel="Choose an accent color"
+                MinItemWidth="120px"
+                SelectionMode="NTViewSelectionMode.Single"
+                @bind-SelectedItem="_selectedSwatch"
+                FullHeight="true">
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="aspect-ratio: 1; border-radius: 8px; background: @context.Item.Color;"></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span>@context.Item.Name</span>
+                @* Custom content draws its own selection cue, so selection isn't shown by color alone. *@
+                <MaterialIcon Icon="@(context.Selected ? MaterialIcon.CheckCircle : MaterialIcon.RadioButtonUnchecked)" aria-hidden="true" />
+            </div>
+        </div>
+    </NTGridView>
+</div>
+<p>Accent color: @(_selectedSwatch?.Name ?? "none")</p>
+
+@code {
+    private static readonly IReadOnlyList<Swatch> _swatches = [
+        new Swatch("Indigo", "#3f51b5"),
+        new Swatch("Teal", "#009688"),
+        new Swatch("Amber", "#ffc107"),
+        new Swatch("Deep orange", "#ff5722"),
+        new Swatch("Pink", "#e91e63"),
+        new Swatch("Blue grey", "#607d8b"),
+        new Swatch("Green", "#4caf50"),
+        new Swatch("Purple", "#9c27b0")
+    ];
+
+    private Swatch? _selectedSwatch;
+
+    private sealed record Swatch(string Name, string Color);
+}

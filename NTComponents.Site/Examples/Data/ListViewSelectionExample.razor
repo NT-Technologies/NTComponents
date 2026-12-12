@@ -1,0 +1,35 @@
+<NTListView TItem="Contact"
+            Items="_contacts"
+            AriaLabel="Choose a contact"
+            SelectionMode="NTViewSelectionMode.Single"
+            @bind-SelectedItem="_selectedContact">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Email"
+                       LeadingAvatar="@context.Item.Initials" />
+</NTListView>
+<p>Selected contact: @(_selectedContact?.Name ?? "none")</p>
+
+<NTListView TItem="Contact"
+            Items="_contacts"
+            AriaLabel="Choose team members"
+            SelectionMode="NTViewSelectionMode.Multiple"
+            @bind-SelectedItems="_selectedContacts">
+    <NTListItemContent Headline="@context.Item.Name"
+                       SupportingText="@context.Item.Email"
+                       LeadingAvatar="@context.Item.Initials" />
+</NTListView>
+<p>Selected members: @(_selectedContacts.Count == 0 ? "none" : string.Join(", ", _selectedContacts.Select(contact => contact.Name)))</p>
+
+@code {
+    private static readonly IReadOnlyList<Contact> _contacts = [
+        new Contact("Ada Lovelace", "ada@example.com", "AL"),
+        new Contact("Grace Hopper", "grace@example.com", "GH"),
+        new Contact("Linus Torvalds", "linus@example.com", "LT"),
+        new Contact("Margaret Hamilton", "margaret@example.com", "MH")
+    ];
+
+    private Contact? _selectedContact;
+    private IReadOnlyCollection<Contact> _selectedContacts = [];
+
+    private sealed record Contact(string Name, string Email, string Initials);
+}

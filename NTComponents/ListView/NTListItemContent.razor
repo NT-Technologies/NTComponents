@@ -1,0 +1,47 @@
+@namespace NTComponents
+@using NTComponents.Core
+@inherits NTComponentBase
+
+<div @attributes="AdditionalAttributes" id="@ElementId" lang="@ElementLang" title="@ElementTitle" class="@ElementClass" style="@ElementStyle">
+    @if (HasLeading) {
+        <div class="nt-list-item-leading">
+            @if (LeadingIcon is not null) {
+                @LeadingIcon.Render()
+            }
+            else if (!string.IsNullOrWhiteSpace(LeadingAvatar)) {
+                <span class="nt-list-item-avatar" aria-hidden="true">@LeadingAvatar</span>
+            }
+            else if (!string.IsNullOrWhiteSpace(LeadingImage)) {
+                <img class="nt-list-item-image" src="@LeadingImage" alt="" />
+            }
+            else {
+                @Leading
+            }
+        </div>
+    }
+    <div class="nt-list-item-text">
+        @if (!string.IsNullOrWhiteSpace(Overline)) {
+            <span class="nt-list-item-overline">@Overline</span>
+        }
+        <span class="nt-list-item-headline">@Headline@ChildContent</span>
+        @if (!string.IsNullOrWhiteSpace(SupportingText)) {
+            <span class="@SupportingClass">@SupportingText</span>
+        }
+    </div>
+    @if (HasTrailing) {
+        <div class="nt-list-item-trailing">
+            @if (SelectionIcon is not null) {
+                <MaterialIcon class="nt-list-view-selection-control" Icon="@SelectionIcon" aria-hidden="true" />
+            }
+            else if (!string.IsNullOrWhiteSpace(TrailingText)) {
+                <span class="nt-list-item-trailing-text">@TrailingText</span>
+            }
+            else if (TrailingIcon is not null) {
+                @TrailingIcon.Render()
+            }
+            else {
+                @Trailing
+            }
+        </div>
+    }
+</div>

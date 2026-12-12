@@ -1,0 +1,120 @@
+@use '../Styles/_Variables/_colors.scss' as colors;
+@use '../Styles/_Variables/_corner-radius.scss' as corners;
+@use '../Styles/_Variables/_typescale.scss' as typescale;
+
+// Material 3 "List - Common" sizes. The item adds 10dp above and below, giving 56, 72, and 88dp items.
+$gap: 12px;
+$two-line-height: 52px;
+$three-line-height: 68px;
+$icon-size: 24px;
+$avatar-size: 40px;
+$image-size: 56px;
+$three-line-icon-offset: 2px;
+
+.nt-list-item-content {
+    display: flex;
+    align-items: center;
+    gap: $gap;
+    min-inline-size: 0;
+
+    &.nt-list-item-content-two-line {
+        min-block-size: $two-line-height;
+    }
+
+    &.nt-list-item-content-three-line {
+        align-items: flex-start;
+        min-block-size: $three-line-height;
+
+        .nt-list-item-leading,
+        .nt-list-item-trailing {
+            ::deep .nt-icon {
+                margin-block-start: $three-line-icon-offset;
+            }
+        }
+    }
+}
+
+.nt-list-item-leading,
+.nt-list-item-trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    color: colors.$nt-color-on-surface-variant;
+
+    ::deep .nt-icon {
+        font-size: $icon-size;
+        inline-size: $icon-size;
+        block-size: $icon-size;
+    }
+}
+
+// Trailing actions sit above an item link, which covers the whole item.
+.nt-list-item-trailing {
+    position: relative;
+    z-index: 2;
+}
+
+.nt-list-item-avatar {
+    @include typescale.nt-title-medium;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: $avatar-size;
+    block-size: $avatar-size;
+    border-radius: corners.$nt-corner-radius-full;
+    color: colors.$nt-color-on-primary-container;
+    background-color: colors.$nt-color-primary-container;
+}
+
+.nt-list-item-image {
+    inline-size: $image-size;
+    block-size: $image-size;
+    border-radius: corners.$nt-corner-radius-small;
+    object-fit: cover;
+}
+
+.nt-list-item-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-inline-size: 0;
+}
+
+.nt-list-item-overline {
+    @include typescale.nt-label-small;
+
+    color: colors.$nt-color-on-surface-variant;
+}
+
+.nt-list-item-headline {
+    @include typescale.nt-body-large;
+
+    overflow-wrap: anywhere;
+}
+
+.nt-list-item-supporting {
+    @include typescale.nt-body-medium;
+
+    display: -webkit-box;
+    overflow: hidden;
+    color: colors.$nt-color-on-surface-variant;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+
+    &.nt-list-item-supporting-lines-2 {
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+
+    &.nt-list-item-supporting-lines-3 {
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+    }
+}
+
+.nt-list-item-trailing-text {
+    @include typescale.nt-label-small;
+}

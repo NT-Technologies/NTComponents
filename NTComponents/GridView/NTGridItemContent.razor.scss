@@ -1,0 +1,201 @@
+@use '../Styles/_Variables/_colors.scss' as colors;
+@use '../Styles/_Variables/_corner-radius.scss' as corners;
+@use '../Styles/_Variables/_typescale.scss' as typescale;
+
+// Material 3 design kit stacked card: 16dp padding (from the grid item), a 72dp header with a 40dp thumbnail, media edge to edge,
+// 16dp between blocks, 32dp from the subhead to the supporting text and from the text to the actions, 8dp between buttons.
+$card-padding: 16px;
+$block-gap: 16px;
+$text-gap: 32px;
+$control-target: 40px;
+$avatar-size: 40px;
+$icon-size: 24px;
+
+.nt-grid-item-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: $block-gap;
+    min-inline-size: 0;
+}
+
+// The header sets the thumbnail beside the headline and subhead, centered on them. The kit's header is 72dp: the 44dp headline and
+// subhead center on the 40dp thumbnail inside the card's 16dp padding, so they reach 2dp into it on each side.
+$header-overlap: 2px;
+
+.nt-grid-item-header {
+    display: flex;
+    align-items: center;
+    gap: $block-gap;
+    min-block-size: $avatar-size + $header-overlap * 2;
+    min-inline-size: 0;
+    margin-block: (-$header-overlap);
+
+    .nt-grid-item-headline {
+        @include typescale.nt-title-medium;
+    }
+}
+
+.nt-grid-item-leading {
+    display: flex;
+    flex: none;
+    align-items: center;
+    color: colors.$nt-color-on-surface-variant;
+
+    ::deep .nt-icon {
+        font-size: $icon-size;
+        inline-size: $icon-size;
+        block-size: $icon-size;
+    }
+}
+
+.nt-grid-item-avatar {
+    @include typescale.nt-title-medium;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: $avatar-size;
+    block-size: $avatar-size;
+    border-radius: corners.$nt-corner-radius-full;
+    color: colors.$nt-color-on-primary-container;
+    background-color: colors.$nt-color-primary-container;
+}
+
+.nt-grid-item-avatar-image {
+    display: block;
+    inline-size: $avatar-size;
+    block-size: $avatar-size;
+    border-radius: corners.$nt-corner-radius-full;
+    object-fit: cover;
+}
+
+// The trailing icon button or menu sits above the card's click target. It reaches through the card's end padding and takes no more
+// height than a line of text, so a 48dp icon button centers on the header or the headline's first line with its icon 24dp from the
+// card's edge, as in the kit.
+.nt-grid-item-trailing {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-block: -12px;
+    margin-inline-end: -$card-padding;
+}
+
+.nt-grid-item-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: $block-gap;
+    min-inline-size: 0;
+}
+
+// Media bleeds through the card's side padding, and through its top padding when it opens the card. The grid item clips it to the
+// card corners.
+.nt-grid-item-image,
+.nt-grid-item-media {
+    display: block;
+    inline-size: calc(100% + #{$card-padding * 2});
+    margin: 0 (-$card-padding);
+
+    &:first-child {
+        margin-block-start: -$card-padding;
+    }
+}
+
+// Media that ends the card runs through the bottom padding too.
+.nt-grid-item-content-media-end > :is(.nt-grid-item-image, .nt-grid-item-media) {
+    margin-block-end: -$card-padding;
+}
+
+.nt-grid-item-image {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.nt-grid-item-text {
+    display: flex;
+    flex-direction: column;
+    gap: $block-gap;
+    min-inline-size: 0;
+}
+
+// Leave room for the selection control in the top corner when the card opens with text rather than media.
+.nt-grid-item-content-selectable > :is(.nt-grid-item-header, .nt-grid-item-text):first-child {
+    padding-inline-end: $control-target - $card-padding * 0.5;
+}
+
+.nt-grid-item-titles {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-inline-size: 0;
+}
+
+.nt-grid-item-headline {
+    @include typescale.nt-body-large;
+
+    overflow-wrap: anywhere;
+}
+
+.nt-grid-item-subhead,
+.nt-grid-item-supporting {
+    @include typescale.nt-body-medium;
+
+    color: colors.$nt-color-on-surface-variant;
+}
+
+.nt-grid-item-titles + .nt-grid-item-supporting {
+    margin-block-start: $text-gap - $block-gap;
+}
+
+.nt-grid-item-supporting {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+
+    &.nt-grid-item-supporting-lines-1 {
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+    }
+
+    &.nt-grid-item-supporting-lines-2 {
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+    }
+
+    &.nt-grid-item-supporting-lines-3 {
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+    }
+}
+
+// Actions sit above the card's link and click target so they work on their own, 32dp below the text.
+.nt-grid-item-actions {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+
+    :is(.nt-grid-item-header, .nt-grid-item-text) + & {
+        margin-block-start: $text-gap - $block-gap;
+    }
+}
+
+// The selection control sits in the card's top corner, on a tonal disc so it stays legible over media.
+.nt-grid-item-content ::deep .nt-grid-item-selection-control {
+    position: absolute;
+    inset-block-start: -($card-padding * 0.5);
+    inset-inline-end: -($card-padding * 0.5);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: $control-target;
+    block-size: $control-target;
+    border-radius: corners.$nt-corner-radius-full;
+    color: colors.$nt-color-on-surface-variant;
+    background-color: color-mix(in srgb, #{colors.$nt-color-surface-container-high} 88%, transparent);
+    pointer-events: none;
+}

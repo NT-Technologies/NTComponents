@@ -115,6 +115,13 @@ Each diagnostic links here from its help link. Rules that predict a runtime exce
 | [NTC1111](#ntc1111) | Usage | Warning | NTContextMenu needs either TargetContent or TargetElementId. |
 | [NTC1112](#ntc1112) | Usage | Warning | NTContextMenu TargetContent and TargetElementId are both set. |
 | [NTC1113](#ntc1113) | Usage | Info | NTDataGrid QueryParameters should be merged into URLs a component builds from NavigationManager. |
+| [NTC1114](#ntc1114) | Usage | Warning | NTListView and NTGridView require either Items or ItemsProvider, not both. |
+| [NTC1115](#ntc1115) | Usage | Warning | NTListView does not support using Virtualize and ShowPagination together. |
+| [NTC1116](#ntc1116) | Accessibility | Info | A selectable NTListView or NTGridView needs an AriaLabel that describes the selection. |
+| [NTC1117](#ntc1117) | Accessibility | Warning | NTListItemContent and NTGridItemContent need a non-empty Headline. |
+| [NTC1118](#ntc1118) | Usage | Warning | Item content shows one element per slot. |
+| [NTC1119](#ntc1119) | Usage | Warning | A selectable view uses the trailing slot for its selection control. |
+| [NTC1120](#ntc1120) | Usage | Warning | NTGridItemContent shows one media element. |
 
 ## NTC1001
 
@@ -783,3 +790,55 @@ NTDataGrid QueryParameters should be merged into URLs a component builds from Na
 The grid writes its page and sort to the address bar without a Blazor navigation, so NavigationManager.Uri does not include them. A component that renders the grid and builds a URL for the current page from NavigationManager, for example with GetUriWithQueryParameters to keep a filter in the URL, drops the grid's page and sort when it navigates. Merge the grid's QueryParameters into the parameters you pass. The rule only checks the component that renders the grid, and stays silent once that component reads QueryParameters. A grid that still sets the obsolete PushHistoryEntries is skipped, because its navigations keep NavigationManager.Uri current.
 
 Category: Usage. Default severity: Info.
+
+## NTC1114
+
+NTListView and NTGridView require either Items or ItemsProvider, not both.
+
+Category: Usage. Default severity: Warning.
+
+## NTC1115
+
+NTListView does not support using Virtualize and ShowPagination together.
+
+Category: Usage. Default severity: Warning.
+
+## NTC1116
+
+A selectable NTListView or NTGridView needs an AriaLabel that describes the selection.
+
+A list or grid with SelectionMode Single or Multiple renders as a listbox, and Material 3 asks for a container label that describes the type of selection, such as "Choose a color".
+
+Category: Accessibility. Default severity: Info.
+
+## NTC1117
+
+NTListItemContent and NTGridItemContent need a non-empty Headline.
+
+Material 3 requires label text on every list item and a headline on every card, and screen readers announce the item by it. Headline is required, so leaving it out is already a Razor warning; this rule also flags an empty or blank literal.
+
+Category: Accessibility. Default severity: Warning.
+
+## NTC1118
+
+Item content shows one element per slot.
+
+Material 3 list items hold one element in each side slot, and a card header holds one leading element beside its headline. In NTListItemContent set at most one of LeadingIcon, LeadingAvatar, LeadingImage, and Leading, and at most one of TrailingText, TrailingIcon, and Trailing. In NTGridItemContent set at most one of LeadingIcon, LeadingAvatar, LeadingImage, and Leading. Both components throw when more than one is set.
+
+Category: Usage. Default severity: Warning.
+
+## NTC1119
+
+A selectable view uses the trailing slot for its selection control.
+
+In a list with SelectionMode Single or Multiple, NTListItemContent draws the radio button or checkbox in the trailing slot, so TrailingText, TrailingIcon, and Trailing have no room and NTListItemContent throws. In a selectable grid, NTGridItemContent draws the radio button or checkbox in the card's top corner, where the header's Trailing icon button goes, so NTGridItemContent throws when Trailing is set. Remove the trailing content, or set the view's ShowSelectionControl to false and show selection another way.
+
+Category: Usage. Default severity: Warning.
+
+## NTC1120
+
+NTGridItemContent shows one media element.
+
+A Material 3 card shows one piece of media across its top. Set Image for a picture or Media for anything else, such as a video or map, not both. NTGridItemContent throws when both are set.
+
+Category: Usage. Default severity: Warning.
