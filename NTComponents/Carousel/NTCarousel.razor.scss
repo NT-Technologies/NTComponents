@@ -1,5 +1,6 @@
 @use '../Styles/_Variables/_colors.scss' as colors;
 @use '../Styles/_Variables/_corner-radius.scss' as corners;
+@use '../Styles/_Variables/_motion.scss' as motion;
 @use '../Styles/_Variables/_typescale.scss' as typescale;
 
 .nt-carousel {
@@ -125,6 +126,102 @@
         scroll-snap-align: center;
     }
 
+    // Dots below the carousel: 8dp dots 6dp apart, the current one a 24dp pill, each in a 24dp tall target. Inactive dots use
+    // on-surface-variant so they stay visible on any surface. With autoplay the current pill is a small linear progress indicator: a
+    // primary fill over a track of on-surface-variant at 30%, dim enough for the fill to stand out in light and dark themes.
+    // --nt-carousel-indicator-progress-color and --nt-carousel-indicator-track-color override the fill and the track. A radius of half the height keeps the pill a capsule; the 50% corner token
+    // would make it an ellipse.
+    // The row keeps its height before the page script adds the dots, so the page doesn't shift when they appear.
+    .nt-carousel-indicators {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        min-block-size: 24px;
+        padding-block: 4px;
+
+        ::deep .nt-carousel-indicator {
+            display: grid;
+            place-items: center;
+            inline-size: 14px;
+            block-size: 24px;
+            padding: 0;
+            border: 0;
+            background: none;
+            cursor: pointer;
+            transition: inline-size motion.$nt-motion-duration-medium_2 motion.$nt-motion-easing-standard;
+
+            &:hover:not([data-active]) .nt-carousel-indicator-dot {
+                background: colors.$nt-color-on-surface;
+            }
+
+            &:focus-visible {
+                outline: 3px solid colors.$nt-color-secondary;
+                outline-offset: -2px;
+                border-radius: 12px;
+            }
+
+            &[data-active] {
+                inline-size: 30px;
+                cursor: default;
+
+                .nt-carousel-indicator-dot {
+                    inline-size: 24px;
+                    background: var(--nt-carousel-indicator-progress-color, #{colors.$nt-color-primary});
+                }
+            }
+        }
+
+        ::deep .nt-carousel-indicator-dot {
+            position: relative;
+            overflow: hidden;
+            inline-size: 8px;
+            block-size: 8px;
+            border-radius: 4px;
+            background: colors.$nt-color-on-surface-variant;
+            transition: inline-size motion.$nt-motion-duration-medium_2 motion.$nt-motion-easing-standard, background-color motion.$nt-motion-duration-short_4 motion.$nt-motion-easing-standard;
+        }
+
+        ::deep .nt-carousel-indicator-progress {
+            display: none;
+        }
+
+        &[data-autoplay] ::deep .nt-carousel-indicator[data-active] {
+            cursor: grab;
+
+            &[data-held] {
+                cursor: grabbing;
+            }
+
+            .nt-carousel-indicator-dot {
+                background: var(--nt-carousel-indicator-track-color, color-mix(in srgb, #{colors.$nt-color-on-surface-variant} 30%, transparent));
+            }
+
+            .nt-carousel-indicator-progress {
+                position: absolute;
+                inset-block: 0;
+                inset-inline-start: 0;
+                display: block;
+                border-radius: inherit;
+                background: var(--nt-carousel-indicator-progress-color, #{colors.$nt-color-primary});
+                animation: nt-carousel-indicator-progress var(--nt-carousel-autoplay-duration, 5s) linear both paused;
+            }
+        }
+
+        &[data-autoplay-running] ::deep .nt-carousel-indicator[data-active] .nt-carousel-indicator-progress {
+            animation-play-state: running;
+        }
+    }
+
+}
+
+@keyframes nt-carousel-indicator-progress {
+    from {
+        inline-size: 0;
+    }
+
+    to {
+        inline-size: 100%;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,114 @@
+@page "/carousel-ssr"
+@using NTComponents
+
+@* Static SSR: no render mode, so the carousel and its dots come from the page script alone. *@
+<PageTitle>Carousel in static SSR</PageTitle>
+
+<main style="display: grid; gap: 24px; padding: 16px; max-inline-size: 960px;">
+    <h1>NTCarousel in static SSR</h1>
+    <p>This page has no interactivity. <a href="/carousel-ssr?page=2">Navigate here again</a> to check the dots survive enhanced navigation.</p>
+
+    <section style="display: grid; gap: 8px;">
+        <h2>Looping hero with autoplay, dots, and pause on hover</h2>
+        <NTCarousel AriaLabel="Promotions" Appearance="CarouselAppearance.Hero" AutoPlayInterval="4" ItemHeight="200" ShowIndicators="true" Loop="true" PauseOnHover="true">
+            @foreach (var (title, image) in _photos.Take(5)) {
+                <NTCarouselItem AriaLabel="@title">
+                    <MediaContent>
+                        <img src="@image" alt="" loading="lazy" />
+                    </MediaContent>
+                    <ChildContent>
+                        <div class="nt-title-medium" style="padding: 16px; color: white; text-shadow: 0 1px 4px rgb(0 0 0 / 60%); white-space: nowrap;">@title</div>
+                    </ChildContent>
+                </NTCarouselItem>
+            }
+        </NTCarousel>
+    </section>
+
+    <section style="display: grid; gap: 8px;">
+        <h2>Looping multi-browse with dots, no autoplay</h2>
+        <NTCarousel AriaLabel="Collections" ShowIndicators="true" Loop="true">
+            @foreach (var (title, image) in _photos) {
+                <NTCarouselItem AriaLabel="@title">
+                    <MediaContent>
+                        <img src="@image" alt="" loading="lazy" />
+                    </MediaContent>
+                </NTCarouselItem>
+            }
+        </NTCarousel>
+    </section>
+
+    <h2>Two-item loops</h2>
+    <p>Each of these has only two items. The page script fills the loop with inert copies, so the first item still follows the second.</p>
+
+    <section style="display: grid; gap: 8px;">
+        <h3>Hero with autoplay and dots</h3>
+        <NTCarousel AriaLabel="Two-item hero" Appearance="CarouselAppearance.Hero" AutoPlayInterval="3" ItemHeight="200" ShowIndicators="true" Loop="true">
+            @foreach (var (title, image) in _photos.Skip(5).Take(2)) {
+                <NTCarouselItem AriaLabel="@title">
+                    <MediaContent>
+                        <img src="@image" alt="" loading="lazy" />
+                    </MediaContent>
+                    <ChildContent>
+                        <div class="nt-title-medium" style="padding: 16px; color: white; text-shadow: 0 1px 4px rgb(0 0 0 / 60%); white-space: nowrap;">@title</div>
+                    </ChildContent>
+                </NTCarouselItem>
+            }
+        </NTCarousel>
+    </section>
+
+    <section style="display: grid; gap: 8px;">
+        <h3>Center-aligned hero with dots</h3>
+        <NTCarousel AriaLabel="Two-item centered hero" Appearance="CarouselAppearance.CenterAlignedHero" ItemHeight="200" ShowIndicators="true" Loop="true">
+            @foreach (var (title, image) in _photos.Skip(7).Take(2)) {
+                <NTCarouselItem AriaLabel="@title">
+                    <MediaContent>
+                        <img src="@image" alt="" loading="lazy" />
+                    </MediaContent>
+                </NTCarouselItem>
+            }
+        </NTCarousel>
+    </section>
+
+    <section style="display: grid; gap: 8px;">
+        <h3>Multi-browse</h3>
+        <NTCarousel AriaLabel="Two-item collection" Loop="true">
+            @foreach (var (title, image) in _photos.Take(2)) {
+                <NTCarouselItem AriaLabel="@title">
+                    <MediaContent>
+                        <img src="@image" alt="" loading="lazy" />
+                    </MediaContent>
+                </NTCarouselItem>
+            }
+        </NTCarousel>
+    </section>
+
+    <section style="display: grid; gap: 8px;">
+        <h3>Uncontained</h3>
+        <NTCarousel AriaLabel="Two-item row" Appearance="CarouselAppearance.Uncontained" Loop="true">
+            @foreach (var (title, image) in _photos.Skip(2).Take(2)) {
+                <NTCarouselItem AriaLabel="@title">
+                    <MediaContent>
+                        <img src="@image" alt="" loading="lazy" />
+                    </MediaContent>
+                </NTCarouselItem>
+            }
+        </NTCarousel>
+    </section>
+</main>
+
+@code {
+    private const string Unsplash = "https://images.unsplash.com/photo-{0}?auto=format&fit=crop&w=1200&q=85";
+
+    private static readonly (string Title, string Image)[] _photos = new (string Title, string Id)[] {
+        ("Recent highlights", "1500530855697-b586d89ba3ee"),
+        ("La Familia", "1529156069898-49953e39b3ac"),
+        ("Festivals", "1501386761578-eac5c94b800a"),
+        ("Plantas", "1459156212016-c812468e2115"),
+        ("Last month", "1490750967868-88aa4486c946"),
+        ("Weekend", "1464822759023-fed622ff2c3b"),
+        ("Coastline", "1507525428034-b723cf961d3e"),
+        ("City lights", "1477959858617-67f85cf4f1df"),
+        ("Forest trail", "1441974231531-c6227db76b6e"),
+        ("Lakeside", "1439853949127-fa647821eba0")
+    }.Select(photo => (photo.Title, string.Format(Unsplash, photo.Id))).ToArray();
+}
