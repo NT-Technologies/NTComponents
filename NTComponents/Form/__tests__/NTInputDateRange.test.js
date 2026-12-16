@@ -62,6 +62,16 @@ describe('NTInputDateRange popover behavior', () => {
     const cell = iso => day(iso).closest('.day-cell');
     const segment = side => root.querySelector(`[data-nt-input-date-range-segment="${side}"]`);
     const action = name => root.querySelector(`[data-nt-input-date-range-action="${name}"]`);
+    const label = () => root.querySelector('[data-nt-input-date-range-month]').textContent;
+    const option = value => root.querySelector(`button[data-pick="${value}"]`);
+    const options = () => [...root.querySelectorAll('button[data-pick]')].map(button => button.dataset.pick);
+    const year = iso => new Intl.DateTimeFormat(undefined, { year: 'numeric', timeZone: 'UTC' }).format(Date.parse(iso));
+    const yearSelect = () => root.querySelector('[data-nt-input-date-range-year]');
+    const years = () => [...yearSelect().options].map(item => item.value);
+    const chooseYear = value => {
+        yearSelect().value = value;
+        yearSelect().dispatchEvent(new Event('change', { bubbles: true }));
+    };
 
     function mount({ start = '', end = '', min, max, readOnly, disabled, firstDay = 0 } = {}) {
         document.body.innerHTML = `
@@ -73,9 +83,11 @@ describe('NTInputDateRange popover behavior', () => {
                     <button type="button" data-nt-input-date-range-segment="start"><span data-nt-input-date-range-segment-value="start"></span></button>
                     <button type="button" data-nt-input-date-range-segment="end"><span data-nt-input-date-range-segment-value="end"></span></button>
                     <button type="button" data-nt-input-date-range-action="prev">prev</button>
-                    <div data-nt-input-date-range-month="true"></div>
+                    <button type="button" aria-expanded="false" data-nt-input-date-range-action="view"><span data-nt-input-date-range-month="true"></span></button>
+                    <select data-nt-input-date-range-year="true"></select>
                     <button type="button" data-nt-input-date-range-action="next">next</button>
                     <div role="grid" data-nt-input-date-range-grid="true"></div>
+                    <div data-nt-input-date-range-picker="true"></div>
                     <button type="button" data-nt-input-date-range-action="clear">Clear</button>
                     <button type="button" data-nt-input-date-range-action="done">Done</button>
                 </div>
@@ -417,6 +429,124 @@ describe('NTInputDateRange popover behavior', () => {
 
         expect(startInput().value).toBe('2026-12-01');
         expect(root.querySelector('[data-nt-input-date-range-month]').textContent).toContain('December');
+    });
+
+    it('shows the months and a year select from the header label', () => {
+        mount();
+        input().click();
+        expect(popover().dataset.view).toBe('days');
+        expect(options()).toEqual([]);
+        expect(years()).toEqual([]);
+
+        action('view').click();
+
+        expect(popover().dataset.view).toBe('months');
+        expect(action('view').getAttribute('aria-expanded')).toBe('true');
+        expect(label()).toBe(year('2026-11-01'));
+        expect(options()).toEqual(Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`));
+        expect(option('2026-11').classList.contains('selected')).toBe(true);
+        expect(option('2026-11').getAttribute('aria-pressed')).toBe('true');
+        expect(option('2026-11').classList.contains('today')).toBe(true);
+        expect(document.activeElement).toBe(option('2026-11'));
+        expect(years()[0]).toBe('1926');
+        expect(years().at(-1)).toBe('2126');
+        expect(yearSelect().value).toBe('2026');
+    });
+
+    it('jumps to a chosen year and picked month and keeps the day of the month', () => {
+        mount({ start: '2026-11-10' });
+        input().click();
+        action('view').click();
+
+        chooseYear('2031');
+
+        expect(popover().dataset.view).toBe('months');
+        expect(option('2031-11').classList.contains('selected')).toBe(true);
+        expect(yearSelect().value).toBe('2031');
+        expect(years()[0]).toBe('1926');
+
+        option('2031-02').click();
+
+        expect(popover().dataset.view).toBe('days');
+        expect(label()).toBe(new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse('2031-02-01')));
+        expect(document.activeElement).toBe(day('2031-02-10'));
+        expect(startInput().value).toBe('2026-11-10');
+        expect(events).toEqual([]);
+        expect(root.dataset.open).toBe('true');
+    });
+
+    it('clamps the day when jumping to a shorter month', () => {
+        mount({ start: '2026-10-31' });
+        input().click();
+        action('view').click();
+
+        option('2026-02').click();
+
+        expect(document.activeElement).toBe(day('2026-02-28'));
+    });
+
+    it('steps a year at a time with the header arrows while choosing a month', () => {
+        mount();
+        input().click();
+        action('view').click();
+
+        action('next').click();
+        expect(label()).toBe(year('2027-01-01'));
+        expect(option('2027-11').classList.contains('selected')).toBe(true);
+
+        action('prev').click();
+        action('prev').click();
+        expect(option('2025-11').classList.contains('selected')).toBe(true);
+    });
+
+    it('keeps a year far from today in the select', () => {
+        mount({ start: '1890-05-10' });
+        input().click();
+        segment('start').click();
+        action('view').click();
+
+        expect(yearSelect().value).toBe('1890');
+        expect(years()[0]).toBe('1890');
+        expect(years().at(-1)).toBe('2126');
+    });
+
+    it('limits years and disables months outside Min and Max', () => {
+        mount({ min: '2025-03-15', max: '2027-08-01' });
+        input().click();
+        action('view').click();
+
+        action('prev').click();
+        expect(option('2025-02').disabled).toBe(true);
+        expect(option('2025-03').disabled).toBe(false);
+        expect(years()).toEqual(['2025', '2026', '2027']);
+
+        chooseYear('2027');
+        expect(option('2027-08').disabled).toBe(false);
+        expect(option('2027-09').disabled).toBe(true);
+        option('2027-09').click();
+        expect(popover().dataset.view).toBe('months');
+    });
+
+    it('returns to the days from Escape or a segment and reopens on the days', () => {
+        mount({ start: '2026-11-10', end: '2026-11-14' });
+        input().click();
+        action('view').click();
+
+        const event = key(document.activeElement, 'Escape');
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(popover().dataset.view).toBe('days');
+        expect(root.dataset.open).toBe('true');
+        expect(document.activeElement).toBe(day('2026-11-10'));
+
+        action('view').click();
+        segment('end').click();
+        expect(popover().dataset.view).toBe('days');
+
+        action('view').click();
+        action('done').click();
+        input().click();
+        expect(popover().dataset.view).toBe('days');
     });
 
     it('does not open when disabled or read-only', () => {

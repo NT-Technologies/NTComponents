@@ -1,6 +1,7 @@
 type Maybe<T> = T | null | undefined;
 type Active = 'start' | 'end';
 type FinishMode = 'done' | 'escape' | 'dismiss';
+type Panel = 'days' | 'months';
 
 interface Selection {
     start: string | null;
@@ -22,10 +23,13 @@ interface FieldInstance {
     hover: string | null;
     input: HTMLInputElement;
     open: boolean;
+    panel: Panel;
+    picker: HTMLElement;
     popover: HTMLElement;
     root: HTMLElement;
     startInput: HTMLInputElement;
     view: string;
+    yearSelect: HTMLSelectElement;
 }
 
 const ROOT_SELECTOR = '[data-nt-input-date-range]';
@@ -105,9 +109,10 @@ function firstDayOfWeek(instance: FieldInstance): number {
     return Number(instance.root.dataset.firstDay) || 0;
 }
 
-function isDisabledDate(instance: FieldInstance, date: string): boolean {
+// True when every date from first to last falls outside Min and Max.
+function isDisabledDate(instance: FieldInstance, first: string, last = first): boolean {
     const { min, max } = instance.root.dataset;
-    return (!!min && date < min) || (!!max && date > max);
+    return (!!min && last < min) || (!!max && first > max);
 }
 
 function clamp(instance: FieldInstance, date: string): string {
@@ -157,10 +162,41 @@ function build(instance: FieldInstance): void {
 
     instance.grid.replaceChildren(...rows);
     instance.built = instance.view;
-    const label = instance.popover.querySelector('[data-nt-input-date-range-month]');
-    if (label) {
-        label.textContent = format(instance.view, { month: 'long', year: 'numeric' });
+}
+
+// Month values are 'yyyy-MM', so the view date and today start with the value of their own month.
+function buildMonths(instance: FieldInstance): HTMLButtonElement[] {
+    const months: HTMLButtonElement[] = [];
+    for (let month = 1; month <= 12; month++) {
+        const value = `${instance.view.slice(0, 5)}${String(month).padStart(2, '0')}`;
+        const selected = instance.view.startsWith(value);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'option';
+        button.dataset.pick = value;
+        button.textContent = format(`${value}-01`, { month: 'short' });
+        button.disabled = isDisabledDate(instance, `${value}-01`, `${value}-31`);
+        button.classList.toggle('selected', selected);
+        button.classList.toggle('today', today().startsWith(value));
+        button.setAttribute('aria-pressed', String(selected));
+        months.push(button);
     }
+
+    return months;
+}
+
+// Years run from Min to Max, or 100 years either side of today, always including the viewed year.
+function buildYears(instance: FieldInstance): HTMLOptionElement[] {
+    const { min, max } = instance.root.dataset;
+    const year = Number(instance.view.slice(0, 4));
+    const current = Number(today().slice(0, 4));
+    const last = max ? Number(max.slice(0, 4)) : Math.max(year, current + 100);
+    const years: HTMLOptionElement[] = [];
+    for (let option = min ? Number(min.slice(0, 4)) : Math.min(year, current - 100); option <= last; option++) {
+        years.push(new Option(String(option), String(option).padStart(4, '0')));
+    }
+
+    return years;
 }
 
 function paint(instance: FieldInstance): void {
@@ -205,10 +241,22 @@ function sync(instance: FieldInstance): void {
     }
 
     paint(instance);
+    const months = instance.panel === 'months';
+    instance.popover.dataset.view = instance.panel;
+    instance.picker.replaceChildren(...(months ? buildMonths(instance) : []));
+    instance.yearSelect.replaceChildren(...(months ? buildYears(instance) : []));
+    instance.yearSelect.value = instance.view.slice(0, 4);
+    instance.popover.querySelector('[data-nt-input-date-range-action="view"]')?.setAttribute('aria-expanded', String(months));
+    const label = instance.popover.querySelector('[data-nt-input-date-range-month]');
+    if (label) {
+        label.textContent = format(instance.view, months ? { year: 'numeric' } : { month: 'long', year: 'numeric' });
+    }
 }
 
-function focusDay(instance: FieldInstance): void {
-    instance.grid.querySelector<HTMLElement>(`button[data-date="${instance.focus}"]`)?.focus({ preventScroll: true });
+// Focuses the roving day in the calendar, or the selected month.
+function focusCurrent(instance: FieldInstance): void {
+    const target = instance.panel === 'days' ? instance.grid.querySelector<HTMLElement>(`button[data-date="${instance.focus}"]`) : instance.picker.querySelector<HTMLElement>('button.selected');
+    target?.focus({ preventScroll: true });
 }
 
 function setFocusDate(instance: FieldInstance, date: string, focusButton: boolean): void {
@@ -216,8 +264,19 @@ function setFocusDate(instance: FieldInstance, date: string, focusButton: boolea
     instance.view = monthStart(instance.focus);
     sync(instance);
     if (focusButton) {
-        focusDay(instance);
+        focusCurrent(instance);
     }
+}
+
+function showPanel(instance: FieldInstance, panel: Panel): void {
+    instance.panel = panel;
+    setFocusDate(instance, instance.focus, true);
+}
+
+// Moves the focused date to the year and month of a 'yyyy-MM' or 'yyyy' value, keeping the day of the month.
+function moveToMonth(instance: FieldInstance, value: string): string {
+    const month = value.length > 4 ? Number(value.slice(5, 7)) : Number(instance.focus.slice(5, 7));
+    return addMonths(instance.focus, (Number(value.slice(0, 4)) - Number(instance.focus.slice(0, 4))) * 12 + month - Number(instance.focus.slice(5, 7)));
 }
 
 function writeDisplay(instance: FieldInstance): void {
@@ -270,6 +329,7 @@ function open(instance: FieldInstance): void {
     const { start, end } = selection(instance);
     instance.active = initialActive(start, end);
     instance.open = true;
+    instance.panel = 'days';
     instance.hover = null;
     instance.root.dataset.open = 'true';
     instance.input.setAttribute('aria-expanded', 'true');
@@ -284,7 +344,7 @@ function open(instance: FieldInstance): void {
     }
 
     sync(instance);
-    focusDay(instance);
+    focusCurrent(instance);
 }
 
 function pick(instance: FieldInstance, date: string): void {
@@ -306,7 +366,11 @@ function pick(instance: FieldInstance, date: string): void {
 
 function onAction(instance: FieldInstance, action: string): void {
     if (action === 'prev' || action === 'next') {
-        setFocusDate(instance, addMonths(instance.focus, action === 'prev' ? -1 : 1), false);
+        const months = instance.panel === 'months' ? 12 : 1;
+        setFocusDate(instance, addMonths(instance.focus, action === 'prev' ? -months : months), false);
+    }
+    else if (action === 'view') {
+        showPanel(instance, 'months');
     }
     else if (action === 'clear') {
         instance.active = 'start';
@@ -320,6 +384,7 @@ function onAction(instance: FieldInstance, action: string): void {
 
 function onSegment(instance: FieldInstance, side: Active): void {
     instance.active = side;
+    instance.panel = 'days';
     const { start, end } = selection(instance);
     setFocusDate(instance, (side === 'start' ? start : end) ?? instance.focus, false);
 }
@@ -357,7 +422,9 @@ function createInstance(root: HTMLElement): FieldInstance | null {
     const endInput = root.querySelector<HTMLInputElement>('input[data-nt-input-date-range-end]');
     const popover = root.querySelector<HTMLElement>('[data-nt-input-date-range-popover]');
     const grid = root.querySelector<HTMLElement>('[data-nt-input-date-range-grid]');
-    if (!input || !startInput || !endInput || !popover || !grid) {
+    const picker = root.querySelector<HTMLElement>('[data-nt-input-date-range-picker]');
+    const yearSelect = root.querySelector<HTMLSelectElement>('select[data-nt-input-date-range-year]');
+    if (!input || !startInput || !endInput || !popover || !grid || !picker || !yearSelect) {
         return null;
     }
 
@@ -371,10 +438,13 @@ function createInstance(root: HTMLElement): FieldInstance | null {
         hover: null,
         input,
         open: false,
+        panel: 'days',
+        picker,
         popover,
         root,
         startInput,
         view: monthStart(today()),
+        yearSelect,
     };
 
     const options = { signal: instance.abort.signal };
@@ -395,7 +465,12 @@ function createInstance(root: HTMLElement): FieldInstance | null {
     popover.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
             event.preventDefault();
-            finish(instance, 'escape');
+            if (instance.panel === 'days') {
+                finish(instance, 'escape');
+            }
+            else {
+                showPanel(instance, 'days');
+            }
         }
     }, options);
     popover.addEventListener('click', event => {
@@ -403,6 +478,7 @@ function createInstance(root: HTMLElement): FieldInstance | null {
         const action = target.closest<HTMLElement>('[data-nt-input-date-range-action]')?.dataset.ntInputDateRangeAction;
         const segment = target.closest<HTMLElement>('[data-nt-input-date-range-segment]')?.dataset.ntInputDateRangeSegment;
         const day = target.closest<HTMLElement>('button[data-date]');
+        const option = target.closest<HTMLElement>('button[data-pick]')?.dataset.pick;
         if (action) {
             onAction(instance, action);
         }
@@ -412,7 +488,12 @@ function createInstance(root: HTMLElement): FieldInstance | null {
         else if (day?.dataset.date) {
             pick(instance, day.dataset.date);
         }
+        else if (option) {
+            instance.focus = moveToMonth(instance, option);
+            showPanel(instance, 'days');
+        }
     }, options);
+    yearSelect.addEventListener('change', () => setFocusDate(instance, moveToMonth(instance, yearSelect.value), false), options);
     grid.addEventListener('keydown', event => onGridKeydown(instance, event), options);
     grid.addEventListener('mouseover', event => setHover(instance, event.target), options);
     grid.addEventListener('focusin', event => setHover(instance, event.target), options);

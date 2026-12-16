@@ -42,10 +42,17 @@
         </div>
         <div class="month-nav">
             <button type="button" class="nav-button" aria-label="Previous month" data-nt-input-date-range-action="prev">@(MaterialIcon.ChevronLeft.Render())</button>
-            <div id="@MonthId" class="month-label" aria-live="polite" data-nt-input-date-range-month="true"></div>
+            <button type="button" class="month-label" aria-labelledby="@MonthId" aria-expanded="false" data-nt-input-date-range-action="view">
+                <span id="@MonthId" aria-live="polite" data-nt-input-date-range-month="true"></span>
+                @(MaterialIcon.ArrowDropDown.Render(suppressTitle: true))
+            </button>
+            <select class="year-select" aria-label="Year" data-nt-input-date-range-year="true"></select>
             <button type="button" class="nav-button" aria-label="Next month" data-nt-input-date-range-action="next">@(MaterialIcon.ChevronRight.Render())</button>
         </div>
-        <div class="grid" role="grid" aria-labelledby="@MonthId" data-nt-input-date-range-grid="true"></div>
+        <div class="calendar">
+            <div class="grid" role="grid" aria-labelledby="@MonthId" data-nt-input-date-range-grid="true"></div>
+            <div class="picker" role="group" aria-labelledby="@MonthId" data-nt-input-date-range-picker="true"></div>
+        </div>
         <div class="actions">
             <NTButton Variant="NTButtonVariant.Text" Label="Clear" data-nt-input-date-range-action="clear" />
             <NTButton Variant="NTButtonVariant.Text" Label="Done" data-nt-input-date-range-action="done" />

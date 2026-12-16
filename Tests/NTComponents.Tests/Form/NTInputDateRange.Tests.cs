@@ -63,6 +63,20 @@ public class NTInputDateRange_Tests : BunitContext {
     }
 
     [Fact]
+    public void Month_Label_Is_A_Button_That_Names_The_Calendar_And_Picker() {
+        var cut = RenderInput(new TestModel());
+
+        var label = cut.Find("[data-nt-input-date-range-month]");
+        var button = cut.Find("button[data-nt-input-date-range-action='view']");
+        button.GetAttribute("aria-labelledby").Should().Be(label.Id);
+        button.GetAttribute("aria-expanded").Should().Be("false");
+        button.QuerySelector("[data-nt-input-date-range-month]").Should().NotBeNull();
+        cut.Find("[data-nt-input-date-range-grid]").GetAttribute("aria-labelledby").Should().Be(label.Id);
+        cut.Find("[data-nt-input-date-range-picker]").GetAttribute("aria-labelledby").Should().Be(label.Id);
+        cut.Find("select[data-nt-input-date-range-year]").GetAttribute("aria-label").Should().Be("Year");
+    }
+
+    [Fact]
     public void Display_Uses_The_Display_Format_With_The_Current_Culture() {
         var previous = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
