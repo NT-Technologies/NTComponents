@@ -4,7 +4,6 @@
     <File Path=".github/copilot-instructions.md" />
     <File Path=".vscode/mcp.json" />
     <File Path="package.json" />
-    <File Path="promote-analyzer-release.ps1" />
     <File Path="README.md" />
     <File Path="test-aot-compatibility.ps1" />
     <File Path="test-analyzer-package.ps1" />
