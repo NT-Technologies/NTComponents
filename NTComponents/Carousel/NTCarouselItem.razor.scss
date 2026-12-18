@@ -12,9 +12,12 @@ nt-carousel-item {
     scroll-snap-align: start;
     outline: none;
     direction: inherit;
+    // A neighbor's full-width box overlaps the item beside it, so only the drawn mask takes the pointer.
+    pointer-events: none;
 
     .nt-carousel-item-mask {
         position: absolute;
+        pointer-events: auto;
         box-sizing: border-box;
         inset-block: 0;
         inset-inline-start: var(--nt-carousel-mask-offset, 0);
