@@ -42,7 +42,7 @@ public sealed class NTCarouselItemActivation_IntegrationTests : IAsyncLifetime {
         await CarouselTestPage.OpenWithSecondItemCenteredAsync(Page, _fixture.ServerAddress);
         var start = await CarouselTestPage.CenterOfAsync(Page, $"{LinksSection} [data-carousel-item]:nth-child(2) .item-label strong");
 
-        await DragAsync(start, -160);
+        await DragAsync(start, CarouselTestPage.DragToNextItem);
 
         await CarouselTestPage.WaitForStatusAsync(Page, LinksSection, "Settled item: 3");
         (await CarouselTestPage.WaitForHashAsync(Page, "#carousel-link-2")).Should().BeEmpty();
@@ -54,7 +54,7 @@ public sealed class NTCarouselItemActivation_IntegrationTests : IAsyncLifetime {
         await CarouselTestPage.OpenWithSecondItemCenteredAsync(Page, _fixture.ServerAddress);
         var start = await CarouselTestPage.LinkPointAsync(Page, 1, trailing: false);
 
-        await DragAsync(start, -160);
+        await DragAsync(start, CarouselTestPage.DragToNextItem);
 
         await CarouselTestPage.WaitForStatusAsync(Page, LinksSection, "Settled item: 3");
         (await CarouselTestPage.WaitForHashAsync(Page, "#carousel-link-2")).Should().BeEmpty();

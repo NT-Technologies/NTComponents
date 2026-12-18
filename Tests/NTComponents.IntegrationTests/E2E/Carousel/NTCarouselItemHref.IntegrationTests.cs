@@ -33,7 +33,7 @@ public sealed class NTCarouselItemHref_IntegrationTests : IAsyncLifetime {
 
         await Page.Mouse.MoveAsync(start.X, start.Y);
         await Page.Mouse.DownAsync();
-        await Page.Mouse.MoveAsync(start.X - 160, start.Y, new MouseMoveOptions { Steps = 12 });
+        await Page.Mouse.MoveAsync(start.X + CarouselTestPage.DragToNextItem, start.Y, new MouseMoveOptions { Steps = 12 });
         await Page.Mouse.UpAsync();
 
         await CarouselTestPage.WaitForStatusAsync(Page, HrefSection, "Settled item: 3");

@@ -6,6 +6,10 @@ namespace NTComponents.IntegrationTests.Carousel;
 internal static class CarouselTestPage {
     internal const string LinksSection = "section[data-layout-example='center-hero-links']";
 
+    // At the 1022px test viewport the hero's snap points are 623px apart. A release settles on the snap nearest the drag
+    // plus its velocity, so a drag past halfway reaches the next item even when a slow runner coalesces the moves.
+    internal const float DragToNextItem = -360;
+
     internal static async Task OpenAsync(IPage page, string baseUrl, string section) {
         await page.SetViewportSizeAsync(1_022, 900);
         await page.GotoAsync($"{baseUrl}/carousel", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
@@ -52,10 +56,19 @@ internal static class CarouselTestPage {
         return (box.X + (box.Width / 2), box.Y + (box.Height / 2));
     }
 
-    internal static Task WaitForStatusAsync(IPage page, string section, string status) => page.WaitForFunctionAsync(
-        "([selector, status]) => document.querySelector(`${selector} output.status`)?.textContent.trim() === status",
-        new[] { section, status },
-        new PageWaitForFunctionOptions { Timeout = 5_000 });
+    internal static async Task WaitForStatusAsync(IPage page, string section, string status) {
+        try {
+            await page.WaitForFunctionAsync(
+                "([selector, status]) => document.querySelector(`${selector} output.status`)?.textContent.trim() === status",
+                new[] { section, status },
+                new PageWaitForFunctionOptions { Timeout = 5_000 });
+        }
+        catch (TimeoutException) {
+            var actual = await page.Locator($"{section} output.status").TextContentAsync();
+            var hash = await page.EvaluateAsync<string>("() => location.hash");
+            throw new TimeoutException($"Expected status '{status}' but it stayed '{actual?.Trim()}' (hash '{hash}').");
+        }
+    }
 
     internal static async Task<string> WaitForStatusChangeAsync(IPage page, string section, string from) {
         await page.WaitForFunctionAsync(
