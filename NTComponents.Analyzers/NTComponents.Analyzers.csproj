@@ -9,6 +9,8 @@
     <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
     <WarningLevel>8</WarningLevel>
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
+    <!-- RULES.md is the rule catalog; Roslyn release tracking files are not kept. -->
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
     <PackageId>NTComponents.Analyzers</PackageId>
     <Title>NTComponents Analyzers</Title>
     <Description>Roslyn analyzers that validate NTComponents usage and accessibility at build time.</Description>
@@ -31,8 +33,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
-    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
   </ItemGroup>
 
