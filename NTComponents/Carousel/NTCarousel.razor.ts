@@ -268,9 +268,38 @@ export class NTCarouselElement extends HTMLElement {
             startScroll: this.getLogicalScroll(),
             velocity: 0
         }
-        this.viewport.classList.add('nt-carousel-dragging')
         this.holdAutoPlay()
-        this.viewport.setPointerCapture(event.pointerId)
+    }
+
+    // A press stays an ordinary click on the pressed link or button until it moves past the threshold: capturing the
+    // pointer any sooner makes Chromium send that click to the viewport.
+    private startDragging(): void {
+        if (!this.viewport || !this.dragState) {
+            return
+        }
+
+        this.viewport.classList.add('nt-carousel-dragging')
+        window.getSelection()?.removeAllRanges()
+        try {
+            this.viewport.setPointerCapture(this.dragState.pointerId)
+        }
+        catch {
+            // The pointer is already up or gone; the drag continues while it stays over the viewport.
+        }
+    }
+
+    // Without capture, a press that leaves the viewport before it moves far enough to drag would never see its pointerup.
+    private readonly onViewportPointerLeave = (event: PointerEvent): void => {
+        if (this.dragState && !this.dragState.moved) {
+            this.onPointerUp(event)
+        }
+    }
+
+    // A press on a link or image would otherwise start a native drag, which cancels the pointer and ends the carousel drag.
+    private readonly onDragStart = (event: DragEvent): void => {
+        if (this.dragState) {
+            event.preventDefault()
+        }
     }
 
     private readonly onPointerMove = (event: PointerEvent): void => {
@@ -288,13 +317,18 @@ export class NTCarouselElement extends HTMLElement {
         this.dragState.velocity = (this.dragState.velocity * 0.72) + ((logicalDelta / elapsed) * 0.28)
         this.dragState.lastAxis = axis
         this.dragState.lastTime = event.timeStamp
-        this.dragState.moved ||= Math.abs(delta) >= pointerMoveThreshold
+        if (!this.dragState.moved) {
+            if (Math.abs(delta) < pointerMoveThreshold) {
+                return
+            }
+
+            this.dragState.moved = true
+            this.startDragging()
+        }
+
         this.setLogicalScroll(target)
         this.scheduleRender()
-
-        if (this.dragState.moved) {
-            event.preventDefault()
-        }
+        event.preventDefault()
     }
 
     private readonly onPointerUp = (event: PointerEvent): void => {
@@ -447,6 +481,8 @@ export class NTCarouselElement extends HTMLElement {
         this.viewport?.removeEventListener('pointermove', this.onPointerMove)
         this.viewport?.removeEventListener('pointerup', this.onPointerUp)
         this.viewport?.removeEventListener('pointercancel', this.onPointerUp)
+        this.viewport?.removeEventListener('dragstart', this.onDragStart)
+        this.viewport?.removeEventListener('pointerleave', this.onViewportPointerLeave)
         this.viewport?.removeEventListener('scroll', this.onScroll)
         this.viewport?.removeEventListener('scrollend', this.onScrollEnd)
         this.viewport?.removeEventListener('wheel', this.onWheel)
@@ -588,6 +624,8 @@ export class NTCarouselElement extends HTMLElement {
         this.viewport.addEventListener('pointermove', this.onPointerMove, { passive: false })
         this.viewport.addEventListener('pointerup', this.onPointerUp)
         this.viewport.addEventListener('pointercancel', this.onPointerUp)
+        this.viewport.addEventListener('dragstart', this.onDragStart)
+        this.viewport.addEventListener('pointerleave', this.onViewportPointerLeave)
         this.viewport.addEventListener('scroll', this.onScroll, { passive: true })
         this.viewport.addEventListener('scrollend', this.onScrollEnd)
         this.viewport.addEventListener('wheel', this.onWheel, { passive: true })
@@ -1279,12 +1317,8 @@ export class NTCarouselElement extends HTMLElement {
             return
         }
 
-        this.viewport.classList.add('nt-carousel-dragging')
-        try {
-            this.viewport.setPointerCapture(this.dragState.pointerId)
-        }
-        catch {
-            // The next pointer move can continue without capture while the pointer remains over the replacement viewport.
+        if (this.dragState.moved) {
+            this.startDragging()
         }
         this.renderItems()
     }

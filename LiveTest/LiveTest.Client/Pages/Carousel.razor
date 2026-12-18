@@ -48,6 +48,8 @@
                             <div class="item-label">
                                 <strong>@item.Title</strong>
                                 <span>@item.SupportingText</span>
+                                @* Stops propagation so following the link doesn't also activate the item. *@
+                                <a class="item-link" href="#@(example.Id)-@(Slug(item.Title))" @onclick:stopPropagation="true">Open @item.Title</a>
                             </div>
                         </ChildContent>
                     </NTComponents.NTCarouselItem>
@@ -69,6 +71,67 @@
             }
         </section>
     }
+
+    <section data-layout-example="center-hero-links">
+        <div class="section-heading">
+            <div>
+                <h2>Center-aligned hero with links</h2>
+                <p>Each item holds a link. A click opens it, and a drag that starts on it moves the carousel instead.</p>
+            </div>
+        </div>
+
+        <NTComponents.NTCarousel AriaLabel="Center-aligned hero with links"
+                                  Appearance="NTComponents.CarouselAppearance.CenterAlignedHero"
+                                  ItemHeight="300"
+                                  OnIndexChanged="@(index => SetStatus("center-hero-links", index))">
+            @foreach (var (item, index) in _items.Select((item, index) => (item, index))) {
+                <NTComponents.NTCarouselItem @key="@item.Title" AriaLabel="@item.Title">
+                    <MediaContent>
+                        <img src="@item.ImageUrl" alt="" loading="lazy" />
+                    </MediaContent>
+                    <ChildContent>
+                        <div class="item-label">
+                            <strong>@item.Title</strong>
+                            <a class="item-link" href="#carousel-link-@(index + 1)">Open @item.Title</a>
+                        </div>
+                    </ChildContent>
+                </NTComponents.NTCarouselItem>
+            }
+        </NTComponents.NTCarousel>
+        <output class="status">@GetStatus("center-hero-links")</output>
+    </section>
+
+    <section data-layout-example="center-hero-href">
+        <div class="section-heading">
+            <div>
+                <h2>Items as links</h2>
+                <p>Href makes the whole item a link; the third opens in a new tab with Target="_blank". A drag still moves the carousel without opening anything.</p>
+            </div>
+        </div>
+
+        <NTComponents.NTCarousel AriaLabel="Items as links"
+                                  Appearance="NTComponents.CarouselAppearance.CenterAlignedHero"
+                                  ItemHeight="300"
+                                  OnIndexChanged="@(index => SetStatus("center-hero-href", index))">
+            @foreach (var (item, index) in _items.Select((item, index) => (item, index))) {
+                <NTComponents.NTCarouselItem @key="@item.Title"
+                                              AriaLabel="@item.Title"
+                                              Href="@($"#item-href-{index + 1}")"
+                                              Target="@(index == 2 ? "_blank" : null)">
+                    <MediaContent>
+                        <img src="@item.ImageUrl" alt="" loading="lazy" />
+                    </MediaContent>
+                    <ChildContent>
+                        <div class="item-label">
+                            <strong>@item.Title</strong>
+                            <span>@item.SupportingText</span>
+                        </div>
+                    </ChildContent>
+                </NTComponents.NTCarouselItem>
+            }
+        </NTComponents.NTCarousel>
+        <output class="status">@GetStatus("center-hero-href")</output>
+    </section>
 </main>
 
 @code {
@@ -112,6 +175,8 @@
         new("loop", "Endless loop", "The first item follows the last in both directions: drag, swipe, arrow keys, dots, and autoplay all keep going.", NTComponents.CarouselAppearance.MultiBrowse, 240, 4, ShowIndicators: true, Loop: true),
         new("full-screen", "Full-screen", "Edge-to-edge portrait items scroll vertically with a 16px gap.", NTComponents.CarouselAppearance.FullScreen, 640, null, "--nt-carousel-fullscreen-height:640px")
     ];
+
+    private static string Slug(string title) => title.ToLowerInvariant().Replace(' ', '-');
 
     private string GetStatus(string id) => _statuses.GetValueOrDefault(id, "Settled item: 1");
 

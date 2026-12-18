@@ -105,6 +105,40 @@ public class NTCarousel_Tests : BunitContext {
     }
 
     [Fact, Trait("Component", "Carousel")]
+    public void Href_Renders_The_Item_Content_As_A_Clickable_Link_Outside_The_Tab_Order() {
+        var cut = RenderCarousel(BuildLinkItem("/places/desert", "_blank", disabled: false));
+
+        var link = cut.Find("nt-carousel-item a.nt-carousel-item-content");
+        link.GetAttribute("href").Should().Be("/places/desert");
+        link.GetAttribute("target").Should().Be("_blank");
+        link.GetAttribute("tabindex").Should().Be("-1", "the item itself is the tab stop and Enter or Space on it clicks the link");
+        link.TextContent.Trim().Should().Be("Desert");
+        var item = cut.Find("nt-carousel-item");
+        item.GetAttribute("data-clickable").Should().Be("true");
+        item.ClassList.Should().Contain("nt-carousel-item-clickable");
+        item.InnerHtml.Should().Contain("nt-carousel-ripple-host");
+    }
+
+    [Fact, Trait("Component", "Carousel")]
+    public void DisabledLinkItem_RendersNoHrefOrRipple() {
+        var cut = RenderCarousel(BuildLinkItem("/places/desert", null, disabled: true));
+
+        cut.Find("nt-carousel-item a.nt-carousel-item-content").HasAttribute("href").Should().BeFalse();
+        cut.Find("nt-carousel-item").InnerHtml.Should().NotContain("nt-carousel-ripple-host");
+    }
+
+    [Theory, Trait("Component", "Carousel")]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void ItemWithoutHref_RendersPlainContentThatIsNotClickable(string? href) {
+        var cut = RenderCarousel(BuildLinkItem(href, "_blank", disabled: false));
+
+        cut.FindAll("nt-carousel-item a").Should().BeEmpty();
+        cut.Find("nt-carousel-item div.nt-carousel-item-content").HasAttribute("target").Should().BeFalse();
+        cut.Find("nt-carousel-item").GetAttribute("data-clickable").Should().Be("false");
+    }
+
+    [Fact, Trait("Component", "Carousel")]
     public void ShowIndicators_Renders_The_Row_The_Page_Script_Fills_Below_The_Viewport() {
         var cut = Render<NTCarousel>(parameters => parameters
             .Add(component => component.AriaLabel, "Highlights")
@@ -275,6 +309,16 @@ public class NTCarousel_Tests : BunitContext {
             builder.AddAttribute(3, nameof(NTCarouselItem.ChildContent), (RenderFragment)(content => content.AddContent(0, text)));
             builder.CloseComponent();
         }
+    };
+
+    private static RenderFragment BuildLinkItem(string? href, string? target, bool disabled) => builder => {
+        builder.OpenComponent<NTCarouselItem>(0);
+        builder.AddAttribute(1, nameof(NTCarouselItem.AriaLabel), "Desert");
+        builder.AddAttribute(2, nameof(NTCarouselItem.Href), href);
+        builder.AddAttribute(3, nameof(NTCarouselItem.Target), target);
+        builder.AddAttribute(4, nameof(NTCarouselItem.Disabled), disabled);
+        builder.AddAttribute(5, nameof(NTCarouselItem.ChildContent), (RenderFragment)(content => content.AddContent(0, "Desert")));
+        builder.CloseComponent();
     };
 
     private IRenderedComponent<NTCarousel> RenderCarousel(RenderFragment items, CarouselAppearance appearance = CarouselAppearance.MultiBrowse) => Render<NTCarousel>(parameters => parameters

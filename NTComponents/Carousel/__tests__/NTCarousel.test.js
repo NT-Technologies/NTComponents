@@ -461,6 +461,51 @@ describe('NTCarousel', () => {
     expect(click.defaultPrevented).toBe(true);
   });
 
+  test('a mouse press that moves less than the drag threshold stays a click on the pressed element', () => {
+    const { carousel, viewport } = createCarousel({ snapping: false });
+
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 180, pointerId: 7, pointerType: 'mouse' }));
+    viewport.dispatchEvent(new PointerEvent('pointermove', { clientX: 176, pointerId: 7, pointerType: 'mouse' }));
+    viewport.dispatchEvent(new PointerEvent('pointerup', { clientX: 176, pointerId: 7, pointerType: 'mouse' }));
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    carousel.querySelector('[data-carousel-item]').dispatchEvent(click);
+
+    expect(viewport.setPointerCapture).not.toHaveBeenCalled();
+    expect(viewport.scrollLeft).toBe(0);
+    expect(click.defaultPrevented).toBe(false);
+  });
+
+  test('a mouse press captures the pointer and shows the grabbing state only once it passes the drag threshold', () => {
+    const { viewport } = createCarousel({ snapping: false });
+
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 180, pointerId: 7, pointerType: 'mouse' }));
+    const dragging = viewport.classList.contains('nt-carousel-dragging');
+    viewport.dispatchEvent(new PointerEvent('pointermove', { clientX: 170, pointerId: 7, pointerType: 'mouse' }));
+
+    expect(dragging).toBe(false);
+    expect(viewport.setPointerCapture).toHaveBeenCalledWith(7);
+    expect(viewport.classList.contains('nt-carousel-dragging')).toBe(true);
+  });
+
+  test('a native drag of a pressed link or image is blocked so the carousel drag continues', () => {
+    const { carousel, viewport } = createCarousel({ snapping: false });
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 180, pointerId: 7, pointerType: 'mouse' }));
+
+    const dragStart = new Event('dragstart', { bubbles: true, cancelable: true });
+    carousel.querySelector('.nt-carousel-item-content').dispatchEvent(dragStart);
+
+    expect(dragStart.defaultPrevented).toBe(true);
+  });
+
+  test('a press that leaves the viewport before it drags ends without a stuck drag', () => {
+    const { carousel, viewport } = createCarousel({ snapping: false });
+    viewport.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 180, pointerId: 7, pointerType: 'mouse' }));
+
+    viewport.dispatchEvent(new PointerEvent('pointerleave', { clientX: 400, pointerId: 7, pointerType: 'mouse' }));
+
+    expect(carousel.dragState).toBeNull();
+  });
+
   test('active dragging transfers to the replacement element during interactive hydration', () => {
     const original = createCarousel({ count: 14, snapping: false });
     original.viewport.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 180, pointerId: 17, pointerType: 'mouse' }));
@@ -472,6 +517,7 @@ describe('NTCarousel', () => {
     replacement.carousel.restoreTransferredInteraction();
     expect(replacement.viewport.scrollLeft).toBe(100);
     expect(replacement.carousel.dragState?.pointerId).toBe(17);
+    expect(replacement.viewport.setPointerCapture).toHaveBeenCalledWith(17);
 
     replacement.viewport.dispatchEvent(new PointerEvent('pointermove', { clientX: 30, pointerId: 17, pointerType: 'mouse' }));
     expect(replacement.viewport.scrollLeft).toBe(150);

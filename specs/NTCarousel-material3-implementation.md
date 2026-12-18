@@ -162,6 +162,7 @@ Add:
 
 - `string AriaLabel`: a required content-specific item name. The browser appends “{position} of {count}” after enhancement.
 - `double? AspectRatio`: width divided by height for the multi-aspect-ratio layout; valid range is 9/16 through 16/9.
+- `string? Href` and `string? Target`: make the item content a native link that fills the item. The item stays the tab stop (the link has `tabindex="-1"`), Enter or Space on it clicks the link, a disabled item renders the link without `href`, and a drag past the threshold never opens it.
 
 Items remain in authored DOM order. `NTCarousel` deliberately does not borrow child render fragments or register/re-render descendants; direct child rendering is required for reliable static SSR and avoids renderer recursion with several carousels on one page.
 

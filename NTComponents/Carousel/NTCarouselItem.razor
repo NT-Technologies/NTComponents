@@ -16,17 +16,25 @@
                     tabindex="0"
                     data-carousel-item
                     data-aspect-ratio="@(AspectRatio?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
-                    data-clickable="@(OnClickCallback.HasDelegate ? "true" : "false")"
+                    data-clickable="@(IsClickable ? "true" : "false")"
                     data-disabled="@(Disabled ? "true" : "false")"
                     @ref="Element">
     <div class="nt-carousel-item-mask">
         <div class="nt-carousel-item-media" style="@MediaStyle" aria-hidden="true">
             @MediaContent
         </div>
-        <div class="nt-carousel-item-content" @onclick="@OnClickCallback">
-            @ChildContent
-        </div>
-        @if (OnClickCallback.HasDelegate && EnableRipple && !Disabled) {
+        @if (HasLink) {
+            @* The item is the tab stop, and Enter or Space on it clicks this link, so the link stays out of the tab order. *@
+            <a class="nt-carousel-item-content" href="@(Disabled ? null : Href)" target="@Target" tabindex="-1" @onclick="@OnClickCallback">
+                @ChildContent
+            </a>
+        }
+        else {
+            <div class="nt-carousel-item-content" @onclick="@OnClickCallback">
+                @ChildContent
+            </div>
+        }
+        @if (IsClickable && EnableRipple && !Disabled) {
             @NTRipple.Render("nt-button-ripple-host nt-carousel-ripple-host")
         }
     </div>

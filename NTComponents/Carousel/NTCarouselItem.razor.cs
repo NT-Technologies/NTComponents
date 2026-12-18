@@ -48,7 +48,7 @@ public partial class NTCarouselItem {
     public override string? ElementClass => CssClassBuilder.Create()
         .AddFromAdditionalAttributes(AdditionalAttributes)
         .AddClass("nt-carousel-item")
-        .AddClass("nt-carousel-item-clickable", OnClickCallback.HasDelegate)
+        .AddClass("nt-carousel-item-clickable", IsClickable)
         .AddClass("nt-carousel-item-disabled", Disabled)
         .Build();
 
@@ -64,6 +64,13 @@ public partial class NTCarouselItem {
     public bool EnableRipple { get; set; } = true;
 
     /// <summary>
+    ///     Gets or sets the URL the item opens. The whole item becomes a native link, so it navigates in static SSR and supports
+    ///     opening in a new tab. Do not put other links or buttons in <see cref="ChildContent" /> when this is set.
+    /// </summary>
+    [Parameter]
+    public string? Href { get; set; }
+
+    /// <summary>
     ///     Gets or sets arbitrary media content, such as an image or muted video, rendered in the parallax layer.
     /// </summary>
     [Parameter]
@@ -75,8 +82,18 @@ public partial class NTCarouselItem {
     [Parameter]
     public EventCallback OnClickCallback { get; set; }
 
+    /// <summary>
+    ///     Gets or sets the browsing context the item's link opens in, such as <c>_blank</c>, when <see cref="Href" /> is provided.
+    /// </summary>
+    [Parameter]
+    public string? Target { get; set; }
+
     [CascadingParameter]
     private NTCarousel _carousel { get; set; } = default!;
+
+    private bool HasLink => !string.IsNullOrWhiteSpace(Href);
+
+    private bool IsClickable => HasLink || OnClickCallback.HasDelegate;
 
     private string? MediaStyle => string.IsNullOrWhiteSpace(BackgroundImageSrc) ? null : CssStyleBuilder.Create().AddStyle("background-image", $"url('{BackgroundImageSrc}')").Build();
 

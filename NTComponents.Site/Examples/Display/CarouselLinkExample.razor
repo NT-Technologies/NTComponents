@@ -1,0 +1,29 @@
+<NTCarousel class="docs-fill" AriaLabel="Destination guides" ItemHeight="160">
+    @for (var i = 0; i < _guides.Length; i++) {
+        var guide = _guides[i];
+        var role = _roles[i % _roles.Length];
+        <NTCarouselItem AriaLabel="@guide.Name" Href="@guide.Url" Target="_blank">
+            <MediaContent>
+                <div style="width: 100%; height: 100%; background: var(--nt-color-@role-container);"></div>
+            </MediaContent>
+            <ChildContent>
+                <div class="nt-title-medium" style="padding: 16px; color: var(--nt-color-on-@role-container); white-space: nowrap;">@guide.Name</div>
+            </ChildContent>
+        </NTCarouselItem>
+    }
+</NTCarousel>
+
+@code {
+    private record Guide(string Name, string Url);
+
+    private static readonly string[] _roles = ["primary", "secondary", "tertiary"];
+
+    private readonly Guide[] _guides = [
+        new("Lisbon", "https://en.wikivoyage.org/wiki/Lisbon"),
+        new("Kyoto", "https://en.wikivoyage.org/wiki/Kyoto"),
+        new("Reykjavik", "https://en.wikivoyage.org/wiki/Reykjavik"),
+        new("Marrakech", "https://en.wikivoyage.org/wiki/Marrakech"),
+        new("Vancouver", "https://en.wikivoyage.org/wiki/Vancouver"),
+        new("Cape Town", "https://en.wikivoyage.org/wiki/Cape_Town")
+    ];
+}

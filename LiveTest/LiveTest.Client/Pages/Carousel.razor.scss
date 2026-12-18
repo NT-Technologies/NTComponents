@@ -97,8 +97,13 @@
         background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
         text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
 
-        span {
+        span,
+        a {
             font-size: 0.875rem;
+        }
+
+        a {
+            color: inherit;
         }
     }
 
