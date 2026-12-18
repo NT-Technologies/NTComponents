@@ -100,6 +100,38 @@
         </NTComponents.NTCarousel>
         <output class="status">@GetStatus("center-hero-links")</output>
     </section>
+
+    <section data-layout-example="center-hero-href">
+        <div class="section-heading">
+            <div>
+                <h2>Items as links</h2>
+                <p>Href makes the whole item a link; the third opens in a new tab with Target="_blank". A drag still moves the carousel without opening anything.</p>
+            </div>
+        </div>
+
+        <NTComponents.NTCarousel AriaLabel="Items as links"
+                                  Appearance="NTComponents.CarouselAppearance.CenterAlignedHero"
+                                  ItemHeight="300"
+                                  OnIndexChanged="@(index => SetStatus("center-hero-href", index))">
+            @foreach (var (item, index) in _items.Select((item, index) => (item, index))) {
+                <NTComponents.NTCarouselItem @key="@item.Title"
+                                              AriaLabel="@item.Title"
+                                              Href="@($"#item-href-{index + 1}")"
+                                              Target="@(index == 2 ? "_blank" : null)">
+                    <MediaContent>
+                        <img src="@item.ImageUrl" alt="" loading="lazy" />
+                    </MediaContent>
+                    <ChildContent>
+                        <div class="item-label">
+                            <strong>@item.Title</strong>
+                            <span>@item.SupportingText</span>
+                        </div>
+                    </ChildContent>
+                </NTComponents.NTCarouselItem>
+            }
+        </NTComponents.NTCarousel>
+        <output class="status">@GetStatus("center-hero-href")</output>
+    </section>
 </main>
 
 @code {

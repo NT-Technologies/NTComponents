@@ -80,6 +80,8 @@ nt-carousel-item {
         block-size: 100%;
         min-inline-size: 0;
         overflow: hidden;
+        color: inherit;
+        text-decoration: none;
     }
 
     ::deep .nt-carousel-ripple-host {

@@ -4,7 +4,7 @@ namespace NTComponents.IntegrationTests.Carousel;
 
 /// <summary>Opens and measures the center-aligned hero demos on the LiveTest /carousel page.</summary>
 internal static class CarouselTestPage {
-    private const string LinksSection = "section[data-layout-example='center-hero-links']";
+    internal const string LinksSection = "section[data-layout-example='center-hero-links']";
 
     internal static async Task OpenAsync(IPage page, string baseUrl, string section) {
         await page.SetViewportSizeAsync(1_022, 900);
@@ -23,18 +23,18 @@ internal static class CarouselTestPage {
     }
 
     // The first item has no leading neighbor, so the tests center the second one with the keyboard and leave it unfocused.
-    internal static async Task OpenWithSecondItemCenteredAsync(IPage page, string baseUrl) {
-        await OpenAsync(page, baseUrl, LinksSection);
-        await page.Locator($"{LinksSection} [data-carousel-item]").First.FocusAsync();
+    internal static async Task OpenWithSecondItemCenteredAsync(IPage page, string baseUrl, string section = LinksSection) {
+        await OpenAsync(page, baseUrl, section);
+        await page.Locator($"{section} [data-carousel-item]").First.FocusAsync();
         await page.Keyboard.PressAsync("ArrowRight");
-        await WaitForStatusAsync(page, LinksSection, "Settled item: 2");
+        await WaitForStatusAsync(page, section, "Settled item: 2");
         await page.EvaluateAsync("() => document.activeElement?.blur()");
     }
 
-    // A point on item `index`'s link, 40px inside the leading or trailing end of the part its mask draws. In the
+    // A point on the first link in item `index`, 40px inside the leading or trailing end of the part its mask draws. In the
     // center-aligned hero the next item's box overlaps the trailing half of the centered item.
-    internal static async Task<(float X, float Y)> LinkPointAsync(IPage page, int index, bool trailing) {
-        var point = await page.Locator($"{LinksSection} [data-carousel-item]").Nth(index).EvaluateAsync<float[]>(
+    internal static async Task<(float X, float Y)> LinkPointAsync(IPage page, int index, bool trailing, string section = LinksSection) {
+        var point = await page.Locator($"{section} [data-carousel-item]").Nth(index).EvaluateAsync<float[]>(
             """
             (item, trailing) => {
                 const mask = item.querySelector('.nt-carousel-item-mask').getBoundingClientRect();
