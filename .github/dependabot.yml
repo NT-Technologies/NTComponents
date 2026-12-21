@@ -16,6 +16,9 @@ updates:
       - dependency-name: "Microsoft.AspNetCore.Components.WebAssembly"
       # Must move with the SkiaSharp version in the Charts submodule, which Dependabot does not update here.
       - dependency-name: "SkiaSharp.NativeAssets.Linux.NoDependencies"
+      # The analyzers run inside the compiler, so Roslyn must not be newer than the one in the SDK pinned by global.json
+      # (CS9057); raise it by hand with the SDK.
+      - dependency-name: "Microsoft.CodeAnalysis*"
     exclude-paths:
       # The library pins its published ASP.NET Core dependency floors with VersionOverride, raised only for security
       # fixes; submodules own their dependencies.

@@ -227,7 +227,13 @@ jobs:
       - dotnet-test
       - node-test
       - coverage-report
+    # Always run: this is the required check, and GitHub counts a skipped required check as passing.
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Fail unless build, tests, and coverage succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+
       - name: Build, test, and coverage succeeded
         run: echo "Build, parallel .NET tests, node tests, and coverage completed successfully."
