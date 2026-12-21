@@ -12,7 +12,7 @@
     "sass": "1.109.0",
     "semantic-release": "26.0.2",
     "terser": "^5.51.4",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "build:head": "tsc -p tsconfig.head.json && node scripts/build-head-assets.mjs",
