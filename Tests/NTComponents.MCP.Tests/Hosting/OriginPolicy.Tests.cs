@@ -5,7 +5,7 @@ using Microsoft.Extensions.Primitives;
 namespace NTComponents.MCP.Tests.Hosting;
 
 public class OriginPolicy_Tests {
-    /// <summary>Behavior source: deployment/raspberry-pi/README.md documents exact single-origin matching for browser MCP requests; contradictory multiple Origin values must be rejected.</summary>
+    /// <summary>Browser MCP requests must match exactly one origin, so contradictory multiple Origin values must be rejected.</summary>
     [Fact]
     public void WithMultipleOriginValues_RejectsBrowserRequest() {
         var context = CreateContext();
@@ -16,7 +16,7 @@ public class OriginPolicy_Tests {
         allowed.Should().BeFalse();
     }
 
-    /// <summary>Behavior source: deployment/raspberry-pi/README.md permits only same-origin or exact configured HTTP(S) browser origins, so malformed and non-origin values must be rejected.</summary>
+    /// <summary>Only same-origin or exact configured HTTP(S) browser origins are permitted, so malformed and non-origin values must be rejected.</summary>
     [Theory]
     [InlineData("not-an-origin")]
     [InlineData("ftp://attacker.example")]
@@ -33,7 +33,7 @@ public class OriginPolicy_Tests {
         allowed.Should().BeFalse();
     }
 
-    /// <summary>Behavior source: deployment/raspberry-pi/README.md explicitly permits a browser origin that exactly matches the MCP request origin.</summary>
+    /// <summary>Permits a browser origin that exactly matches the MCP request origin.</summary>
     [Fact]
     public void WithSameOrigin_AllowsBrowserRequest() {
         var context = CreateContext();
@@ -44,7 +44,7 @@ public class OriginPolicy_Tests {
         allowed.Should().BeTrue();
     }
 
-    /// <summary>Behavior source: deployment/raspberry-pi/README.md permits configured browser origins only as exact HTTP(S) origins, so an invalid configured value must prevent unsafe startup.</summary>
+    /// <summary>Configured browser origins are permitted only as exact HTTP(S) origins, so an invalid configured value must prevent unsafe startup.</summary>
     [Theory]
     [InlineData("ftp://attacker.example")]
     [InlineData("https://attacker.example/path")]

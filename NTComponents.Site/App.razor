@@ -1,6 +1,11 @@
-<HeadContent>
-    <NTHeadDependencies />
-</HeadContent>
+@inject IJSRuntime JSRuntime
+
+@* Prerendered pages already carry these in their static head. *@
+@if (!_isPrerendered) {
+    <HeadContent>
+        <NTHeadDependencies />
+    </HeadContent>
+}
 
 <Router AppAssembly="@typeof(App).Assembly">
     <Found Context="routeData">
@@ -8,6 +13,7 @@
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
     <NotFound>
+        <PageTitle>Page not found | NTComponents</PageTitle>
         <LayoutView Layout="@typeof(MainLayout)">
             <main class="docs-page">
                 <h1>Page not found</h1>
@@ -19,6 +25,11 @@
 </Router>
 
 @code {
+    private bool _isPrerendered;
+
+    protected override void OnInitialized() =>
+        _isPrerendered = JSRuntime is IJSInProcessRuntime js && js.Invoke<bool>("document.documentElement.hasAttribute", "data-prerendered");
+
     private static IReadOnlyDictionary<string, object> ComponentsLink { get; } = new Dictionary<string, object> {
         ["href"] = "/components"
     };
