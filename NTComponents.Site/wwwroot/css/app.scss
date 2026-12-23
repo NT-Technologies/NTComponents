@@ -3,6 +3,11 @@
 
 $mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
+// The rail's script measures this width from its labels. Starting there keeps the page from shifting while the script loads.
+:root {
+    --nt-navigation-rail-expanded-width: 360px;
+}
+
 html,
 body {
     margin: 0;

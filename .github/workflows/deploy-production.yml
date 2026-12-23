@@ -93,6 +93,9 @@ jobs:
           sed -i "s|href=\"NTComponents.Site.styles.css\"|href=\"NTComponents.Site.styles.css?v=$revision\"|" "$output/wwwroot/index.html"
           grep -Fq "css/app.css?v=$revision" "$output/wwwroot/index.html"
           grep -Fq "NTComponents.Site.styles.css?v=$revision" "$output/wwwroot/index.html"
+          dotnet run --project ./NTComponents.Site.Prerender/NTComponents.Site.Prerender.csproj --configuration Release --framework net10.0 -- "$output/wwwroot" https://ntcomponents.nttechnologies.dev/
+          test -f "$output/wwwroot/404.html"
+          test -f "$output/wwwroot/sitemap.xml"
           tar -C "$output/wwwroot" -czf "$RUNNER_TEMP/ntcomponents-site.tar.gz" .
 
       - name: Connect to the production tailnet
@@ -132,7 +135,7 @@ jobs:
           scp -i "$HOME/.ssh/ntcomponents" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/ntcomponents-mcp.tar.gz" \
             "$RUNNER_TEMP/ntcomponents-site.tar.gz" \
-            ./deployment/raspberry-pi/deploy.sh \
+            ./scripts/deploy.sh \
             "$target:$remote_directory/"
 
       - name: Deploy and verify production
@@ -166,6 +169,8 @@ jobs:
           curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 --output "$RUNNER_TEMP/index.html" https://ntcomponents.nttechnologies.dev/
           grep -Fq "css/app.css?v=$revision" "$RUNNER_TEMP/index.html"
           grep -Fq "NTComponents.Site.styles.css?v=$revision" "$RUNNER_TEMP/index.html"
+          curl --fail --location --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 --output "$RUNNER_TEMP/ntbutton.html" https://ntcomponents.nttechnologies.dev/components/ntbutton
+          grep -Fq '<link rel="canonical" href="https://ntcomponents.nttechnologies.dev/components/ntbutton" />' "$RUNNER_TEMP/ntbutton.html"
           content_type="$(curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 --output /dev/null --write-out '%{content_type}' https://ntcomponents.nttechnologies.dev/_content/NTComponents/NavRail/NTNavigationRail.razor.js)"
           [[ "$content_type" == *javascript* ]]
           content_type="$(curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 --output "$RUNNER_TEMP/app.css" --write-out '%{content_type}' "https://ntcomponents.nttechnologies.dev/css/app.css?v=$revision")"

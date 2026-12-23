@@ -65,3 +65,22 @@ window.ntDocs.watchExampleActions = (preview, dotNetRef) => {
         dotNetRef.invokeMethodAsync("LogAction", exampleActionLabel(action), kind).catch(() => undefined);
     });
 };
+
+// Blazor replaces prerendered content when it starts, so carry the reader's scroll position over to the new page body.
+const prerenderedContent = document.documentElement.hasAttribute("data-prerendered") ? document.querySelector("#app > *") : null;
+if (prerenderedContent) {
+    const app = prerenderedContent.parentElement;
+    let scrollTop = 0;
+    app.addEventListener("scroll", (event) => {
+        if (prerenderedContent.isConnected && event.target.matches(".nt-body")) {
+            scrollTop = event.target.scrollTop;
+        }
+    }, true);
+
+    new MutationObserver((_, observer) => {
+        if (!prerenderedContent.isConnected) {
+            observer.disconnect();
+            app.querySelector(".nt-body")?.scrollTo({ top: scrollTop, behavior: "instant" });
+        }
+    }).observe(app, { childList: true });
+}
