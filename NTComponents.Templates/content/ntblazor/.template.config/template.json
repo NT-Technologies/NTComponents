@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json.schemastore.org/template",
+  "author": "NT Technologies",
+  "classifications": [ "Web", "Blazor", "Material" ],
+  "name": "NTComponents Blazor Web App",
+  "defaultName": "NTBlazorApp",
+  "description": "A Material 3 Blazor Web App with ASP.NET Core Identity account pages that work in static server rendering, and an interactive data grid page.",
+  "groupIdentity": "NTComponents.Templates.BlazorWeb",
+  "identity": "NTComponents.Templates.BlazorWeb.CSharp",
+  "shortName": "ntblazor",
+  "sourceName": "NTBlazorApp.1",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "guids": [ "2f6c1b7e-3f0e-4f43-9a57-5d1c0b8e6a24" ],
+  "symbols": {
+    "Framework": {
+      "type": "parameter",
+      "description": "The target framework for the project.",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "net10.0",
+          "description": "Target .NET 10"
+        },
+        {
+          "choice": "net11.0",
+          "description": "Target .NET 11"
+        }
+      ],
+      "replaces": "net10.0",
+      "defaultValue": "net10.0"
+    },
+    "skipRestore": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "If specified, skips the automatic restore of the project on create.",
+      "defaultValue": "false"
+    },
+    "httpPort": {
+      "type": "generated",
+      "generator": "port",
+      "parameters": {
+        "low": 5000,
+        "high": 5300
+      },
+      "replaces": "5500"
+    },
+    "httpsPort": {
+      "type": "generated",
+      "generator": "port",
+      "parameters": {
+        "low": 7000,
+        "high": 7300
+      },
+      "replaces": "5501"
+    },
+    "StyleBundleName": {
+      "type": "generated",
+      "generator": "regex",
+      "replaces": "StyleBundleName",
+      "parameters": {
+        "source": "name",
+        "steps": [
+          {
+            "regex": " ",
+            "replacement": "_"
+          }
+        ]
+      }
+    }
+  },
+  "primaryOutputs": [
+    {
+      "path": "NTBlazorApp.1.csproj"
+    }
+  ],
+  "postActions": [
+    {
+      "id": "restore",
+      "condition": "(!skipRestore)",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        {
+          "text": "Run 'dotnet restore'"
+        }
+      ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true
+    }
+  ]
+}

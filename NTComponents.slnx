@@ -7,6 +7,7 @@
     <File Path="README.md" />
     <File Path="test-aot-compatibility.ps1" />
     <File Path="test-analyzer-package.ps1" />
+    <File Path="test-template.ps1" />
   </Folder>
   <Folder Name="/Solution Items/instructions/">
     <File Path=".github/instructions/blazor.instructions.md" />
@@ -47,6 +48,7 @@
   <Project Path="NTComponents.Extensions/NTComponents.Extensions.csproj" />
   <Project Path="NTComponents.MCP/NTComponents.MCP.csproj" />
   <Project Path="NTComponents.Site/NTComponents.Site.csproj" />
+  <Project Path="NTComponents.Templates/NTComponents.Templates.csproj" />
   <Project Path="NTComponents/NTComponents.csproj" />
   <Project Path="Submodules/NT.BlazorAnalyzer/NT.BlazorAnalyzer.CodeFixes/NT.BlazorAnalyzer.CodeFixes.csproj" />
   <Project Path="Submodules/NT.BlazorAnalyzer/NT.BlazorAnalyzer/NT.BlazorAnalyzer.csproj" />

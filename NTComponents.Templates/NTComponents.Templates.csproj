@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<Import Project="..\PackageMetadata.props" />
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<PackageId>NTComponents.Templates</PackageId>
+		<PackageType>Template</PackageType>
+		<Title>NTComponents Templates</Title>
+		<Description>dotnet new templates for NTComponents. Creates a Material 3 Blazor Web App with ASP.NET Core Identity pages that work in static server rendering.</Description>
+		<PackageTags>dotnet-new;templates;Blazor;Web;UI;Components;Material;MaterialDesign;Identity;SSR</PackageTags>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<RepositoryType>git</RepositoryType>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<EnableDefaultItems>false</EnableDefaultItems>
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<IncludeContentInPack>true</IncludeContentInPack>
+		<ContentTargetFolders>content</ContentTargetFolders>
+		<NoDefaultExcludes>true</NoDefaultExcludes>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<!-- NU5128: a template package has no assemblies, so it has no lib folder. -->
+		<NoWarn>$(NoWarn);NU5128</NoWarn>
+		<_TemplateProject>content/ntblazor/NTBlazorApp.1.csproj</_TemplateProject>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Content Include="content\**\*" Exclude="$(_TemplateProject);content\**\bin\**;content\**\obj\**" Pack="true" PackagePath="content" />
+	</ItemGroup>
+
+	<!-- New apps reference the NTComponents version released together with this package. -->
+	<Target Name="StampTemplateVersion" BeforeTargets="_GetPackageFiles">
+		<PropertyGroup>
+			<_StampedTemplateProject>$(IntermediateOutputPath)NTBlazorApp.1.csproj</_StampedTemplateProject>
+			<_TemplateProjectText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/$(_TemplateProject)').Replace('NTCOMPONENTS_PACKAGE_VERSION', '$(PackageVersion)'))</_TemplateProjectText>
+		</PropertyGroup>
+		<WriteLinesToFile File="$(_StampedTemplateProject)" Lines="$([MSBuild]::Escape($(_TemplateProjectText)))" Overwrite="true" />
+		<ItemGroup>
+			<None Include="$(_StampedTemplateProject)" Pack="true" PackagePath="$(_TemplateProject)" />
+		</ItemGroup>
+	</Target>
+</Project>
