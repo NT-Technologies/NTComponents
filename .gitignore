@@ -360,6 +360,7 @@ MigrationBackup/
 .ionide/
 
 *.css
+!/NTComponents.Templates/content/**/*.css
 */compilerconfig.json
 !NTComponents/compilerconfig.json
 */compilerconfig.json.defaults

@@ -1,0 +1,19 @@
+@page "/"
+
+<PageTitle>Home</PageTitle>
+
+<h1>Hello, Material 3!</h1>
+<p>This page and every account page are plain server-rendered HTML. No WebSocket or WebAssembly is needed to register, sign in, or manage a profile.</p>
+
+<div class="cards">
+    <NTCard Variant="NTCardVariant.Outlined">
+        <h2>Static forms</h2>
+        <p>Registration posts a normal HTML form, and the server returns the validation messages.</p>
+        <a href="/Account/Register">Create an account</a>
+    </NTCard>
+    <NTCard Variant="NTCardVariant.Outlined">
+        <h2>Interactive where it helps</h2>
+        <p>The orders page turns on Interactive Server for one page to sort and page a data grid.</p>
+        <a href="/orders">Open the orders page</a>
+    </NTCard>
+</div>
