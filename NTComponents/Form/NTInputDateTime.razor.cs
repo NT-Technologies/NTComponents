@@ -40,6 +40,7 @@ public partial class NTInputDateTime<DateTimeType> {
     private string _pickerId = string.Empty;
     private bool _preserveNativeEditingBuffer;
     private bool _nativeInputFocused;
+    private string? _nativeEditingText;
     private string _rootClass = "nt-input-date-time nt-input-date-time-standard";
 
     private string RootClass => AppendFieldCssClass(_rootClass);
@@ -120,7 +121,7 @@ public partial class NTInputDateTime<DateTimeType> {
 
     /// <inheritdoc />
     protected override string? FormatValueAsString(DateTimeType? value) {
-        return value switch {
+        return _nativeEditingText ?? value switch {
             DateTime dateTimeValue => BindConverter.FormatValue(dateTimeValue, ValueFormat, CultureInfo.InvariantCulture),
             DateTimeOffset dateTimeOffsetValue => BindConverter.FormatValue(dateTimeOffsetValue, ValueFormat, CultureInfo.InvariantCulture),
             DateOnly dateOnlyValue => BindConverter.FormatValue(dateOnlyValue, ValueFormat, CultureInfo.InvariantCulture),
@@ -139,6 +140,10 @@ public partial class NTInputDateTime<DateTimeType> {
 
     /// <inheritdoc />
     protected override async Task OnInputAsync(string? newValue) {
+        // A half-typed segment makes the native control report an empty value. Render the reported text until blur so a
+        // render with an outdated parent value cannot write to the focused control and discard that segment.
+        _nativeEditingText = _nativeInputFocused ? newValue ?? string.Empty : null;
+
         if (InputTypeAttribute == InputType.Text || string.IsNullOrEmpty(newValue) || !TryConvertValue(newValue, out var parsedValue)) {
             await base.OnInputAsync(newValue);
             return;
@@ -159,6 +164,7 @@ public partial class NTInputDateTime<DateTimeType> {
     protected override async Task OnBlurAsync(FocusEventArgs args) {
         _nativeInputFocused = false;
         _preserveNativeEditingBuffer = false;
+        _nativeEditingText = null;
         await base.OnBlurAsync(args);
     }
 
