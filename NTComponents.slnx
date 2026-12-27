@@ -22,11 +22,6 @@
     <File Path=".github/workflows/pr-build.yml" />
     <File Path=".github/workflows/release.yml" />
   </Folder>
-  <Folder Name="/Solution Items/deployment/">
-    <File Path="deployment/raspberry-pi/deploy.sh" />
-    <File Path="deployment/raspberry-pi/nginx.conf.example" />
-    <File Path="deployment/raspberry-pi/README.md" />
-  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Submodules/NTComponents.Charts/Tests/NTComponents.Charts.Tests/NTComponents.Charts.Tests.csproj" />
     <Project Path="Tests/AotCompatibility.TestApp/AotCompatibility.TestApp.csproj" Id="5fe8afae-706b-4160-a602-2463e8cec5fd" />
@@ -47,6 +42,7 @@
   <Project Path="NTComponents.Extensions/NTComponents.Extensions.csproj" />
   <Project Path="NTComponents.MCP/NTComponents.MCP.csproj" />
   <Project Path="NTComponents.Site/NTComponents.Site.csproj" />
+  <Project Path="NTComponents.Site.Prerender/NTComponents.Site.Prerender.csproj" />
   <Project Path="NTComponents/NTComponents.csproj" />
   <Project Path="Submodules/NT.BlazorAnalyzer/NT.BlazorAnalyzer.CodeFixes/NT.BlazorAnalyzer.CodeFixes.csproj" />
   <Project Path="Submodules/NT.BlazorAnalyzer/NT.BlazorAnalyzer/NT.BlazorAnalyzer.csproj" />
