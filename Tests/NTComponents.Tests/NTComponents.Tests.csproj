@@ -26,6 +26,7 @@
 		<ProjectReference Include="..\..\NTComponents.AspNetCore\NTComponents.AspNetCore.csproj" />
 		<ProjectReference Include="..\..\NTComponents.Extensions\NTComponents.Extensions.csproj" />
 		<ProjectReference Include="..\..\NTComponents.Site\NTComponents.Site.csproj" />
+		<ProjectReference Include="..\..\NTComponents.Site.Prerender\NTComponents.Site.Prerender.csproj" />
 		<ProjectReference Include="..\..\Submodules\NTComponents.Charts\NTComponents.Charts\NTComponents.Charts.csproj" />
 	</ItemGroup>
 

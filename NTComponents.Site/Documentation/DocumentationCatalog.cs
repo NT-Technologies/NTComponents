@@ -101,6 +101,20 @@ public sealed partial class DocumentationCatalog {
 
     public IEnumerable<IGrouping<string, ReferenceDocumentationEntry>> ConstantMenu => OrderMenu(ConstantGroups, reference => reference.Type.Name);
 
+    /// <summary>
+    ///     Gets every route the site serves.
+    /// </summary>
+    public IEnumerable<DocumentationPage> Pages => [
+        new("/", "Material 3 Blazor component library for .NET 10 and 11 with static SSR, Native AOT support, theming, analyzers, live examples, and API reference."),
+        new("/getting-started", "Install NTComponents in a Blazor Web App or Blazor WebAssembly app, add a Material 3 theme, and render your first component."),
+        new("/tools/material-theme", "Create light, dark, and high-contrast Material 3 color schemes for Blazor, preview them live, and download the theme files."),
+        new("/components", "Browse every NTComponents Blazor component with live examples, render mode compatibility, and API reference."),
+        new("/reference/enums", "Enum and option types used by the NTComponents Blazor component library."),
+        new("/reference/constants", "Public constant types used by the NTComponents Blazor component library."),
+        .. _componentRoutes.Select(route => new DocumentationPage($"/components/{route.Key}", CreateDescription(route.Value.Type, "Blazor component"), $"/components/{route.Value.Slug}")),
+        .. _references.Select(reference => new DocumentationPage($"/reference/{reference.RouteKind}/{reference.Slug}", CreateDescription(reference.Type, "reference")))
+    ];
+
     public ComponentDocumentationEntry? GetComponent(string? slug) =>
         string.IsNullOrWhiteSpace(slug)
             ? null
@@ -206,6 +220,12 @@ public sealed partial class DocumentationCatalog {
 
     private static bool TryGetParentName(TypeDocumentation type, out string parentName) =>
         DependentComponentParentsByName.TryGetValue(RemoveGenericArity(type.FullName), out parentName!) || DependentComponentParentsByName.TryGetValue(type.Name, out parentName!);
+
+    // Search results cut descriptions off at roughly 160 characters.
+    private static string CreateDescription(TypeDocumentation type, string kind) {
+        var description = $"{type.Name} {kind}: {string.Join(' ', type.Summary.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}".TrimEnd(' ', ':');
+        return description.Length <= 160 ? description : $"{description[..description.LastIndexOf(' ', 159)]}…";
+    }
 
     private static bool IsChartsType(TypeDocumentation type) => type.FullName.StartsWith("NTComponents.Charts.", StringComparison.Ordinal);
 

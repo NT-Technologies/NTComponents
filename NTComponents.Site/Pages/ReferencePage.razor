@@ -20,7 +20,8 @@
                                 <h3>@reference.Type.Name</h3>
                                 <NTTag Label="@reference.Type.Kind" Elevation="0" />
                             </div>
-                            <DocumentationText XmlDocumentation="@reference.Type.XmlDocumentation" ElementName="summary" Fallback="@reference.Type.Summary" />
+                            @* Plain text: the card is a link, so links inside the summary would be invalid HTML. *@
+                            <p>@reference.Type.Summary</p>
                             <div class="docs-card-footer">
                                 <span class="docs-muted">@reference.MemberCount members</span>
                                 @if (TryGetPreviewValues(reference, out var values)) {
