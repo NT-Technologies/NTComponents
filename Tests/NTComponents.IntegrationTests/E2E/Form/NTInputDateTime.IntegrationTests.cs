@@ -1,4 +1,5 @@
 using Microsoft.Playwright;
+using System.Globalization;
 
 namespace NTComponents.IntegrationTests.Form;
 
@@ -42,6 +43,48 @@ public class NTInputDateTime_IntegrationTests : IAsyncLifetime {
         var rootClass = await input.Locator("xpath=ancestor::div[contains(@class, 'nt-input-date-time')][1]").GetAttributeAsync("class");
         rootClass.Should().Contain("nt-modified");
         rootClass.Should().NotContain("nt-invalid");
+    }
+
+    [Theory]
+    [InlineData("server")]
+    [InlineData("wasm")]
+    public async Task Native_Date_Typed_Over_An_Existing_Value_Inside_NTForm_Binds_The_Typed_Date(string mode) {
+        var input = await OpenDateEditFormAsync(mode);
+        var bound = _page!.GetByTestId($"{mode}-date-edit-bound");
+
+        // January 1 also covers a day that starts with 0 and shares its first digit with the month.
+        var dates = Enumerable.Range(1, 12).Select(month => new DateOnly(2027, month, 15)).Append(new DateOnly(2028, 1, 1));
+        foreach (var date in dates) {
+            await input.PressSequentiallyAsync(date.ToString("MMddyyyy", CultureInfo.InvariantCulture), new LocatorPressSequentiallyOptions { Delay = 60 });
+
+            var expected = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            await Assertions.Expect(input).ToHaveValueAsync(expected);
+            await Assertions.Expect(bound).ToHaveTextAsync($"Bound date: {expected}");
+
+            await input.BlurAsync();
+
+            await Assertions.Expect(input).ToHaveValueAsync(expected);
+        }
+    }
+
+    [Theory]
+    [InlineData("server")]
+    [InlineData("wasm")]
+    public async Task Clearing_A_Required_Native_Date_Binds_Null_And_Shows_The_Error_On_Enter(string mode) {
+        var input = await OpenDateEditFormAsync(mode);
+
+        await input.PressAsync("Delete");
+        await Assertions.Expect(_page!.GetByTestId($"{mode}-date-edit-bound")).ToHaveTextAsync("Bound date: empty");
+
+        await input.PressAsync("Enter");
+
+        await Assertions.Expect(input).ToHaveAttributeAsync("aria-invalid", "true");
+        await Assertions.Expect(input).ToBeFocusedAsync();
+
+        await input.BlurAsync();
+
+        await Assertions.Expect(input).ToHaveValueAsync(string.Empty);
+        await Assertions.Expect(input).ToHaveAttributeAsync("aria-invalid", "true");
     }
 
     [Fact]
@@ -105,5 +148,17 @@ public class NTInputDateTime_IntegrationTests : IAsyncLifetime {
         placeholderColors[0].Should().Be(placeholderColors[1]);
         dateMaskColors[0].Should().Be(dateMaskColors[1]);
         selectPlaceholderColors[0].Should().Be(selectPlaceholderColors[1]);
+    }
+
+    private async Task<ILocator> OpenDateEditFormAsync(string mode) {
+        ArgumentNullException.ThrowIfNull(_fixture);
+        ArgumentNullException.ThrowIfNull(_page);
+
+        await _page.GotoAsync($"{_fixture.ServerAddress}/date-time-render-modes", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await Assertions.Expect(_page.GetByTestId($"{mode}-date-edit-runtime")).ToContainTextAsync("interactive", new LocatorAssertionsToContainTextOptions { Timeout = 30000 });
+
+        var input = _page.Locator($"#{mode}-date-edit");
+        await Assertions.Expect(input).ToHaveValueAsync("2026-06-20");
+        return input;
     }
 }

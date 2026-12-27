@@ -264,6 +264,26 @@ public class NTInputDateTime_Tests : BunitContext {
         model.Value.Should().Be(new DateTime(2026, 5, 19, 10, 30, 0));
     }
 
+    // A parent that keeps its old value re-renders the field with it while the browser holds a half-typed segment.
+    [Fact]
+    public void Focused_Native_Input_Renders_The_Reported_Text_Until_Blur() {
+        DateOnly? value = new DateOnly(2026, 6, 20);
+        var cut = Render<NTInputDateTime<DateOnly?>>(parameters => parameters
+            .Add(p => p.Value, value)
+            .Add(p => p.ValueChanged, EventCallback.Factory.Create<DateOnly?>(this, _ => { }))
+            .Add(p => p.ValueExpression, () => value));
+
+        cut.Find("input").Focus();
+        cut.Find("input").Change(string.Empty);
+        cut.Render(parameters => parameters.Add(p => p.Value, value));
+
+        cut.Find("input").GetAttribute("value").Should().BeEmpty();
+
+        cut.Find("input").Blur();
+
+        cut.Find("input").GetAttribute("value").Should().Be("2026-06-20");
+    }
+
     [Fact]
     public void Invalid_Custom_Value_Renders_Format_Error_In_EditContext() {
         var model = new DateOnlyModel();

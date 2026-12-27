@@ -1,0 +1,23 @@
+@using System.ComponentModel.DataAnnotations
+@using NTComponents
+
+<p data-testid="@($"{ModeKey}-date-edit-runtime")">@ModeKey runtime: @(RendererInfo.IsInteractive ? "interactive" : "static")</p>
+
+<NTForm Model="@_model" FormName="@($"{ModeKey}-date-edit-form")">
+    <DataAnnotationsValidator />
+    <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="_model.Date" ElementId="@($"{ModeKey}-date-edit")" Label="Existing date" />
+</NTForm>
+
+<p data-testid="@($"{ModeKey}-date-edit-bound")">Bound date: @(_model.Date?.ToString("yyyy-MM-dd") ?? "empty")</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public string ModeKey { get; set; } = default!;
+
+    private readonly DateEditModel _model = new();
+
+    private sealed class DateEditModel {
+        [Required]
+        public DateOnly? Date { get; set; } = new(2026, 6, 20);
+    }
+}
