@@ -15,6 +15,7 @@
          data-nt-scheduler-snap-minutes="@DragSnapMinutes"
          data-nt-scheduler-drag-enabled="@(AllowDraggingEvents ? "true" : "false")"
          data-nt-scheduler-range-select-enabled="@(SlotSelected.HasDelegate ? "true" : "false")"
+         data-nt-scheduler-slot-click-enabled="@(SlotClicked.HasDelegate ? "true" : "false")"
          aria-label="@AriaLabel">
     @if (!HideDateControls) {
         <header class="toolbar">

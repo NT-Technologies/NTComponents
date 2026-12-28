@@ -9,11 +9,14 @@ interface SchedulerState {
     activeSelection: SchedulerSelection | null;
     dotNetRef: DotNetSchedulerReference;
     onClick: (event: MouseEvent) => void;
+    onFocusIn: (event: FocusEvent) => void;
+    onFocusOut: () => void;
     onKeyDown: (event: KeyboardEvent) => void;
     onPointerCancel: (event: PointerEvent) => void;
     onPointerDown: (event: PointerEvent) => void;
     onPointerMove: (event: PointerEvent) => void;
     onPointerUp: (event: PointerEvent) => void;
+    rangeAnchor: HTMLElement | null;
     suppressClickUntil: number;
 }
 
@@ -75,8 +78,11 @@ type SchedulerResizeEdge = 'start' | 'end';
 const schedulerSelector = '[data-nt-scheduler="true"]';
 const eventSelector = '[data-nt-scheduler-event-id]';
 const dropDateSelector = '[data-nt-scheduler-drop-date]';
+const slotSelector = '.time-slot[tabindex], .all-day-drop-zone[tabindex], .month-day[tabindex]';
+const slotGroupSelector = '.timed-days, .all-day-grid, .month-view';
 const dragThresholdPixels = 4;
 const minutesPerDay = 1440;
+const minutesPerSlot = 60;
 
 function getScheduler(element: Maybe<Element>): SchedulerElement | null {
     if (!element) {
@@ -120,6 +126,10 @@ function isDraggingEnabled(scheduler: SchedulerElement): boolean {
 
 function isRangeSelectionEnabled(scheduler: SchedulerElement): boolean {
     return scheduler.dataset.ntSchedulerRangeSelectEnabled === 'true';
+}
+
+function isSlotClickEnabled(scheduler: SchedulerElement): boolean {
+    return scheduler.dataset.ntSchedulerSlotClickEnabled === 'true';
 }
 
 function getCssNumber(element: HTMLElement, propertyName: string): number | null {
@@ -568,6 +578,106 @@ function cleanupDrag(state: SchedulerState): SchedulerDrag | null {
     return drag;
 }
 
+function getGroupSlots(slot: HTMLElement): HTMLElement[] {
+    return Array.from(slot.closest(slotGroupSelector)?.querySelectorAll<HTMLElement>(slotSelector) ?? []);
+}
+
+// Time slots run down each day's column; month days and all-day zones run across weeks.
+function getTargetSlot(slot: HTMLElement, key: string): HTMLElement | null {
+    const forward = getComputedStyle(slot).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    const isTimeSlot = slot.classList.contains('time-slot');
+    const slots = getGroupSlots(slot);
+    const index = slots.indexOf(slot);
+    if (key === 'Home' || key === 'End') {
+        // A run is one day of time slots or one week of days.
+        const runLength = isTimeSlot ? minutesPerDay / minutesPerSlot : 7;
+        const start = index - index % runLength;
+        return slots[key === 'Home' ? start : Math.min(start + runLength, slots.length) - 1];
+    }
+
+    let step: number;
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+        if (isTimeSlot) {
+            return (key === 'ArrowUp' ? slot.previousElementSibling : slot.nextElementSibling) as HTMLElement | null;
+        }
+
+        step = key === 'ArrowUp' ? -7 : 7;
+    }
+    else {
+        step = (key === forward ? 1 : -1) * (isTimeSlot ? minutesPerDay / minutesPerSlot : 1);
+    }
+
+    return slots[index + step] ?? null;
+}
+
+function getSelectedSlots(scheduler: SchedulerElement): HTMLElement[] {
+    return Array.from(scheduler.querySelectorAll<HTMLElement>('.time-slot[aria-selected="true"]'));
+}
+
+function clearKeyboardRange(scheduler: SchedulerElement, state: SchedulerState): void {
+    if (state.rangeAnchor) {
+        getSelectedSlots(scheduler).forEach(slot => slot.removeAttribute('aria-selected'));
+        state.rangeAnchor = null;
+    }
+}
+
+function moveSlotFocus(scheduler: SchedulerElement, state: SchedulerState, slot: HTMLElement, event: KeyboardEvent): void {
+    const next = getTargetSlot(slot, event.key);
+    if (!next || next === slot) {
+        return;
+    }
+
+    const anchor = state.rangeAnchor ?? slot;
+    // Losing focus clears the previous range, so an extended range is marked again after the move.
+    next.focus();
+    // Browsers can skip the sideways scroll when a sliver of the slot shows, even if the time gutter covers it.
+    next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (event.shiftKey && isRangeSelectionEnabled(scheduler) && slot.classList.contains('time-slot') && next.parentElement === slot.parentElement) {
+        const daySlots = Array.from(next.parentElement!.children);
+        const [first, last] = [daySlots.indexOf(anchor), daySlots.indexOf(next)].sort((a, b) => a - b);
+        daySlots.slice(first, last + 1).forEach(daySlot => daySlot.setAttribute('aria-selected', 'true'));
+        state.rangeAnchor = anchor;
+    }
+}
+
+function activate(scheduler: SchedulerElement, state: SchedulerState, target: HTMLElement): void {
+    const selectedSlots = getSelectedSlots(scheduler);
+    if (target.classList.contains('time-slot') && isRangeSelectionEnabled(scheduler) && (selectedSlots.length > 1 || !isSlotClickEnabled(scheduler))) {
+        const first = selectedSlots[0] ?? target;
+        const last = selectedSlots[selectedSlots.length - 1] ?? target;
+        const date = target.closest<HTMLElement>(dropDateSelector)?.dataset.ntSchedulerDropDate ?? null;
+        clearKeyboardRange(scheduler, state);
+        void state.dotNetRef.invokeMethodAsync('NotifySlotSelectedAsync', date, toInt(first.dataset.ntSchedulerDropSlot, 0), toInt(last.dataset.ntSchedulerDropSlot, 0) + minutesPerSlot);
+        return;
+    }
+
+    // The click handler reads the time from the pointer position, so click the top edge to report the slot's start.
+    const rect = target.getBoundingClientRect();
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: rect.left, clientY: rect.top }));
+}
+
+function handleNavigationKey(scheduler: SchedulerElement, state: SchedulerState, event: KeyboardEvent): void {
+    // Only the slot or event itself reacts, so controls inside an event template keep their own keys.
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || event.ctrlKey || event.altKey || event.metaKey) {
+        return;
+    }
+
+    const isSlot = target.matches(slotSelector);
+    if (event.key === 'Enter' || event.key === ' ') {
+        if (isSlot || target.matches(`${eventSelector}[tabindex]`)) {
+            event.preventDefault();
+            if (!event.repeat) {
+                activate(scheduler, state, target);
+            }
+        }
+    }
+    else if (isSlot && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        moveSlotFocus(scheduler, state, target, event);
+    }
+}
+
 function attachScheduler(scheduler: SchedulerElement, dotNetRef: Maybe<DotNetSchedulerReference>): void {
     if (!dotNetRef) {
         return;
@@ -582,6 +692,7 @@ function attachScheduler(scheduler: SchedulerElement, dotNetRef: Maybe<DotNetSch
         activeDrag: null,
         activeSelection: null,
         dotNetRef,
+        rangeAnchor: null,
         suppressClickUntil: 0,
         onClick: event => {
             if (state.suppressClickUntil <= performance.now()) {
@@ -591,12 +702,23 @@ function attachScheduler(scheduler: SchedulerElement, dotNetRef: Maybe<DotNetSch
             event.preventDefault();
             event.stopImmediatePropagation();
         },
+        onFocusIn: event => {
+            const target = event.target;
+            if (target instanceof HTMLElement && target.matches(slotSelector)) {
+                getGroupSlots(target).forEach(slot => { slot.tabIndex = slot === target ? 0 : -1; });
+            }
+        },
+        onFocusOut: () => clearKeyboardRange(scheduler, state),
         onKeyDown: event => {
-            if (event.key === 'Escape' && (state.activeDrag || state.activeSelection)) {
+            if (event.key === 'Escape' && (state.activeDrag || state.activeSelection || state.rangeAnchor)) {
                 event.preventDefault();
                 cleanupDrag(state);
                 cleanupSelection(state);
+                clearKeyboardRange(scheduler, state);
+                return;
             }
+
+            handleNavigationKey(scheduler, state, event);
         },
         onPointerCancel: event => {
             if (state.activeDrag?.pointerId === event.pointerId) {
@@ -756,6 +878,8 @@ function attachScheduler(scheduler: SchedulerElement, dotNetRef: Maybe<DotNetSch
     };
 
     scheduler.addEventListener('click', state.onClick, true);
+    scheduler.addEventListener('focusin', state.onFocusIn);
+    scheduler.addEventListener('focusout', state.onFocusOut);
     scheduler.addEventListener('keydown', state.onKeyDown);
     scheduler.addEventListener('pointercancel', state.onPointerCancel);
     scheduler.addEventListener('pointerdown', state.onPointerDown);
@@ -772,7 +896,10 @@ function detachScheduler(scheduler: Maybe<SchedulerElement>): void {
 
     cleanupDrag(state);
     cleanupSelection(state);
+    clearKeyboardRange(scheduler, state);
     scheduler.removeEventListener('click', state.onClick, true);
+    scheduler.removeEventListener('focusin', state.onFocusIn);
+    scheduler.removeEventListener('focusout', state.onFocusOut);
     scheduler.removeEventListener('keydown', state.onKeyDown);
     scheduler.removeEventListener('pointercancel', state.onPointerCancel);
     scheduler.removeEventListener('pointerdown', state.onPointerDown);

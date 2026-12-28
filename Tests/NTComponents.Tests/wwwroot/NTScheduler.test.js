@@ -248,3 +248,246 @@ describe('NTScheduler pointer drag', () => {
       ]);
    });
 });
+
+describe('NTScheduler keyboard', () => {
+   let scheduler;
+   let dotNetRef;
+
+   const timeSlot = (day, hour) => scheduler.querySelectorAll('.timed-day')[day].querySelectorAll('.time-slot')[hour];
+   const monthDay = index => scheduler.querySelectorAll('.month-day')[index];
+   const selectedHours = () => Array.from(scheduler.querySelectorAll('[aria-selected="true"]'), slot => Number(slot.dataset.ntSchedulerDropSlot) / 60);
+   const press = (key, options = {}) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...options });
+      document.activeElement.dispatchEvent(event);
+      return event;
+   };
+
+   beforeEach(() => {
+      const days = Array.from({ length: 7 }, (_, day) => `
+         <div class="timed-day" data-nt-scheduler-drop-date="2024-06-1${day}" data-nt-scheduler-drop-time="true">
+            <div role="listbox">${Array.from({ length: 24 }, (_, hour) => `<div class="time-slot" role="option" tabindex="${day === 0 && hour === 8 ? 0 : -1}" data-nt-scheduler-drop-slot="${hour * 60}"></div>`).join('')}</div>
+            <div class="event" role="button" tabindex="0" data-nt-scheduler-event-id="${day}"><button class="inner">Join</button></div>
+         </div>`).join('');
+      const month = Array.from({ length: 42 }, (_, index) => `<div class="month-day" role="button" tabindex="${index === 0 ? 0 : -1}"></div>`).join('');
+      document.body.innerHTML = `
+         <section data-nt-scheduler="true" data-nt-scheduler-range-select-enabled="true" data-nt-scheduler-slot-click-enabled="true">
+            <div class="all-day-grid">${Array.from({ length: 7 }, (_, index) => `<div class="all-day-drop-zone" role="button" tabindex="${index === 0 ? 0 : -1}"></div>`).join('')}</div>
+            <div class="timed-days">${days}</div>
+            <div class="month-view">${month}</div>
+         </section>`;
+      scheduler = document.querySelector('[data-nt-scheduler="true"]');
+      dotNetRef = { invokeMethodAsync: jest.fn().mockResolvedValue(undefined) };
+      onLoad(scheduler, dotNetRef);
+   });
+
+   afterEach(() => {
+      onDispose(scheduler);
+      document.body.innerHTML = '';
+   });
+
+   test('arrow keys move one hour or one day and stop at the edges', () => {
+      timeSlot(0, 8).focus();
+      expect(press('ArrowDown').defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(timeSlot(0, 9));
+      press('ArrowRight');
+      expect(document.activeElement).toBe(timeSlot(1, 9));
+      press('ArrowUp');
+      press('ArrowLeft');
+      expect(document.activeElement).toBe(timeSlot(0, 8));
+
+      press('ArrowLeft');
+      expect(document.activeElement).toBe(timeSlot(0, 8));
+      timeSlot(0, 23).focus();
+      press('ArrowDown');
+      expect(document.activeElement).toBe(timeSlot(0, 23));
+      timeSlot(6, 5).focus();
+      press('ArrowRight');
+      expect(document.activeElement).toBe(timeSlot(6, 5));
+   });
+
+   test.each(['ArrowLeft', 'Home'])('%s scrolls the newly focused slot into view', key => {
+      timeSlot(1, 8).focus();
+      const target = key === 'Home' ? timeSlot(1, 0) : timeSlot(0, 8);
+      target.scrollIntoView = jest.fn();
+      press(key);
+
+      expect(target.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+   });
+
+   test('left and right follow the reading direction', () => {
+      // jsdom does not inherit direction, so it is set on the slot itself.
+      timeSlot(0, 8).style.direction = 'rtl';
+      timeSlot(0, 8).focus();
+      press('ArrowLeft');
+      expect(document.activeElement).toBe(timeSlot(1, 8));
+   });
+
+   test('month days move by day and by week', () => {
+      monthDay(6).focus();
+      press('ArrowRight');
+      expect(document.activeElement).toBe(monthDay(7));
+      press('ArrowDown');
+      expect(document.activeElement).toBe(monthDay(14));
+      press('ArrowUp');
+      press('ArrowUp');
+      press('ArrowUp');
+      expect(document.activeElement).toBe(monthDay(0));
+   });
+
+   test('all-day zones move by day and ignore up and down', () => {
+      const zones = scheduler.querySelectorAll('.all-day-drop-zone');
+      zones[0].focus();
+      press('ArrowRight');
+      expect(document.activeElement).toBe(zones[1]);
+      press('ArrowDown');
+      press('ArrowUp');
+      expect(document.activeElement).toBe(zones[1]);
+   });
+
+   test('Home and End move to the first and last hour of the same day', () => {
+      timeSlot(2, 9).focus();
+      expect(press('End').defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(timeSlot(2, 23));
+      press('End');
+      expect(document.activeElement).toBe(timeSlot(2, 23));
+      expect(press('Home').defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(timeSlot(2, 0));
+      press('Home');
+      expect(document.activeElement).toBe(timeSlot(2, 0));
+   });
+
+   test('Home and End move to the first and last day of the same week', () => {
+      monthDay(16).focus();
+      press('End');
+      expect(document.activeElement).toBe(monthDay(20));
+      press('Home');
+      expect(document.activeElement).toBe(monthDay(14));
+
+      const zones = scheduler.querySelectorAll('.all-day-drop-zone');
+      zones[3].focus();
+      press('End');
+      expect(document.activeElement).toBe(zones[6]);
+      press('Home');
+      expect(document.activeElement).toBe(zones[0]);
+   });
+
+   test('Home and End stay on the only all-day zone in day view', () => {
+      const zones = scheduler.querySelectorAll('.all-day-drop-zone');
+      zones.forEach((zone, index) => index > 0 && zone.remove());
+      zones[0].focus();
+      press('End');
+      expect(document.activeElement).toBe(zones[0]);
+      press('Home');
+      expect(document.activeElement).toBe(zones[0]);
+   });
+
+   test('Home and End with Ctrl are left to the browser', () => {
+      timeSlot(2, 9).focus();
+      expect(press('Home', { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(press('End', { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(timeSlot(2, 9));
+   });
+
+   test('focus keeps one tab stop per group and leaves events in the tab order', () => {
+      timeSlot(3, 10).focus();
+
+      expect(Array.from(scheduler.querySelectorAll('.time-slot[tabindex="0"]'))).toEqual([timeSlot(3, 10)]);
+      expect(scheduler.querySelectorAll('.event[tabindex="0"]')).toHaveLength(7);
+      expect(monthDay(0).tabIndex).toBe(0);
+   });
+
+   test.each(['Enter', ' '])('%p clicks the focused slot at its start', key => {
+      const clicks = [];
+      const slot = timeSlot(2, 9);
+      setRect(slot, { left: 30, top: 200, width: 100, height: 56 });
+      slot.addEventListener('click', event => clicks.push([event.clientX, event.clientY]));
+      slot.focus();
+
+      expect(press(key).defaultPrevented).toBe(true);
+      press(key, { repeat: true });
+
+      expect(clicks).toEqual([[30, 200]]);
+      expect(dotNetRef.invokeMethodAsync).not.toHaveBeenCalled();
+   });
+
+   test('Enter selects one hour when only range selection is enabled', () => {
+      scheduler.dataset.ntSchedulerSlotClickEnabled = 'false';
+      timeSlot(2, 23).focus();
+      press('Enter');
+
+      expect(dotNetRef.invokeMethodAsync.mock.calls).toEqual([['NotifySlotSelectedAsync', '2024-06-12', 1380, 1440]]);
+   });
+
+   test('Shift with Up or Down extends a range from its anchor and Enter selects it', () => {
+      timeSlot(2, 9).focus();
+      press('ArrowDown', { shiftKey: true });
+      press('ArrowDown', { shiftKey: true });
+      expect(selectedHours()).toEqual([9, 10, 11]);
+      press('ArrowUp', { shiftKey: true });
+      press('ArrowUp', { shiftKey: true });
+      press('ArrowUp', { shiftKey: true });
+      expect(selectedHours()).toEqual([8, 9]);
+
+      press('Enter');
+      expect(dotNetRef.invokeMethodAsync.mock.calls).toEqual([['NotifySlotSelectedAsync', '2024-06-12', 480, 600]]);
+      expect(selectedHours()).toEqual([]);
+   });
+
+   test('Shift with Home or End extends a range to the edge of the day', () => {
+      timeSlot(2, 21).focus();
+      press('End', { shiftKey: true });
+      expect(selectedHours()).toEqual([21, 22, 23]);
+      press('Enter');
+      expect(dotNetRef.invokeMethodAsync.mock.calls).toEqual([['NotifySlotSelectedAsync', '2024-06-12', 1260, 1440]]);
+
+      timeSlot(2, 2).focus();
+      press('Home', { shiftKey: true });
+      expect(selectedHours()).toEqual([0, 1, 2]);
+   });
+
+   test.each([
+      ['Escape', () => press('Escape')],
+      ['a plain move', () => press('ArrowDown')],
+      ['moving to another day', () => press('ArrowRight', { shiftKey: true })],
+      ['leaving the scheduler', () => document.activeElement.blur()]
+   ])('%s cancels an extended range', (_, cancel) => {
+      timeSlot(2, 9).focus();
+      press('ArrowDown', { shiftKey: true });
+      cancel();
+
+      expect(selectedHours()).toEqual([]);
+   });
+
+   test('Shift does not extend a range when range selection is off', () => {
+      scheduler.dataset.ntSchedulerRangeSelectEnabled = 'false';
+      timeSlot(2, 9).focus();
+      press('ArrowDown', { shiftKey: true });
+
+      expect(document.activeElement).toBe(timeSlot(2, 10));
+      expect(selectedHours()).toEqual([]);
+   });
+
+   test('Enter and Space click a focused event but not one whose inner control has focus', () => {
+      const eventElement = scheduler.querySelector('.event');
+      const onClick = jest.fn();
+      eventElement.addEventListener('click', onClick);
+
+      eventElement.focus();
+      press('Enter');
+      press(' ');
+      expect(onClick).toHaveBeenCalledTimes(2);
+
+      eventElement.querySelector('.inner').focus();
+      expect(press('Enter').defaultPrevented).toBe(false);
+      expect(onClick).toHaveBeenCalledTimes(2);
+   });
+
+   test('leaves slots that are not focusable alone', () => {
+      const slot = timeSlot(0, 8);
+      slot.removeAttribute('tabindex');
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowDown' });
+      slot.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(false);
+   });
+});
