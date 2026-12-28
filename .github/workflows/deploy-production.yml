@@ -3,6 +3,12 @@ run-name: Deploy production by @${{ github.actor }}
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch, tag, or commit to deploy.
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,10 +29,10 @@ jobs:
     environment: production
     timeout-minutes: 45
     steps:
-      - name: Checkout main
+      - name: Checkout code
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ inputs.ref || 'main' }}
           submodules: recursive
 
       - name: Setup .NET SDK

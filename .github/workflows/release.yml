@@ -26,6 +26,8 @@ jobs:
       issues: write
       pull-requests: write
       id-token: write # NuGet trusted publishing (OIDC)
+    outputs:
+      version: ${{ steps.release-version.outputs.version }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -208,3 +210,14 @@ jobs:
             git tag -d "$tag" || true
             git push origin ":refs/tags/$tag"
           done
+
+  deploy-production:
+    needs: publish-release
+    if: needs.publish-release.outputs.version != ''
+    uses: ./.github/workflows/deploy-production.yml
+    permissions:
+      contents: read
+      id-token: write # Tailscale workload identity (OIDC)
+    with:
+      ref: v${{ needs.publish-release.outputs.version }}
+    secrets: inherit
