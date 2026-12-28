@@ -63,5 +63,21 @@
             </header>
             <IntersectRestrictionDemo @rendermode="InteractiveAuto" />
         </article>
+
+        <article class="date-time-render-modes-demo" data-testid="date-edit-form-server">
+            <header>
+                <h2>Edit an existing date: InteractiveServer</h2>
+                <p>Type over or clear a required native date inside NTForm.</p>
+            </header>
+            <NativeDateEditForm ModeKey="server" @rendermode="InteractiveServer" />
+        </article>
+
+        <article class="date-time-render-modes-demo" data-testid="date-edit-form-wasm">
+            <header>
+                <h2>Edit an existing date: InteractiveWebAssembly</h2>
+                <p>Type over or clear a required native date inside NTForm.</p>
+            </header>
+            <NativeDateEditForm ModeKey="wasm" @rendermode="InteractiveWebAssembly" />
+        </article>
     </section>
 </main>
