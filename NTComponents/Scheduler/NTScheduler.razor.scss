@@ -13,14 +13,13 @@
     --nt-scheduler-month-lane-height: 28px;
     --nt-scheduler-month-week-height: calc(var(--nt-scheduler-month-day-header-height) + var(--nt-scheduler-month-lane-count) * var(--nt-scheduler-month-lane-height));
     --nt-scheduler-row-height: 56px;
-    --nt-scheduler-sticky-header-height: 156px;
+    --nt-scheduler-sticky-header-height: 80px;
 
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-block-size: 480px;
     box-sizing: border-box;
-    overflow: auto;
     padding: 8px;
     background: colors.$nt-color-surface-container-lowest;
     color: colors.$nt-color-on-surface;
@@ -30,9 +29,6 @@
 
     ::deep {
         .toolbar {
-            position: sticky;
-            inset-block-start: 0;
-            z-index: 12;
             display: grid;
             grid-template-columns: auto minmax(12rem, 1fr) auto;
             gap: 12px;
@@ -57,6 +53,13 @@
             }
         }
 
+        // The toolbar stays outside the scroll area, so it is always in view and the headings stick right below it.
+        .calendar {
+            flex: 1 1 auto;
+            min-block-size: 0;
+            overflow: auto;
+        }
+
         .month-view {
             display: flex;
             flex-direction: column;
@@ -72,6 +75,12 @@
             grid-template-columns: repeat(7, minmax(var(--nt-scheduler-day-min-width), 1fr));
         }
 
+        .month-weekdays {
+            position: sticky;
+            inset-block-start: 0;
+            z-index: 8;
+        }
+
         .month-week {
             position: relative;
             grid-template-rows: var(--nt-scheduler-month-day-header-height) repeat(var(--nt-scheduler-month-lane-count), var(--nt-scheduler-month-lane-height));
@@ -80,9 +89,6 @@
         }
 
         .weekday-heading {
-            position: sticky;
-            inset-block-start: 72px;
-            z-index: 8;
             min-block-size: 40px;
             padding: 10px 8px;
             box-sizing: border-box;
@@ -215,7 +221,7 @@
 
         .agenda-header {
             position: sticky;
-            inset-block-start: 72px;
+            inset-block-start: 0;
             z-index: 9;
             background: colors.$nt-color-surface-container-low;
             border-block-end: 1px solid colors.$nt-color-outline-variant;
@@ -264,7 +270,7 @@
         .time-gutter {
             position: sticky;
             inset-inline-start: 0;
-            z-index: 7;
+            z-index: 8;
             background: inherit;
             color: colors.$nt-color-on-surface-variant;
             border-inline-end: 1px solid colors.$nt-color-outline-variant;
@@ -307,6 +313,7 @@
 
         .time-grid {
             min-block-size: calc(24 * var(--nt-scheduler-row-height));
+            background: colors.$nt-color-surface;
         }
 
         .time-label {
@@ -561,8 +568,6 @@
     }
 
     @media #{measurements.$small-and-down} {
-        --nt-scheduler-sticky-header-height: 224px;
-
         padding: 4px;
 
         ::deep {
@@ -573,11 +578,6 @@
                 .view-switcher {
                     justify-self: start;
                 }
-            }
-
-            .weekday-heading,
-            .agenda-header {
-                inset-block-start: 144px;
             }
         }
     }

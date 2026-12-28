@@ -58,16 +58,18 @@
         </header>
     }
 
-    @switch (View) {
-        case NTSchedulerView.Month:
-            @MonthView
-            break;
-        case NTSchedulerView.Week:
-            @WeekView
-            break;
-        case NTSchedulerView.Day:
-            @DayView
-            break;
-    }
+    <div class="calendar">
+        @switch (View) {
+            case NTSchedulerView.Month:
+                @MonthView
+                break;
+            case NTSchedulerView.Week:
+                @WeekView
+                break;
+            case NTSchedulerView.Day:
+                @DayView
+                break;
+        }
+    </div>
 </section>
 @PageScript
