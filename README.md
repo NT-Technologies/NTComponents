@@ -78,6 +78,26 @@ Start the server from **MCP: List Servers** if it does not start automatically. 
 
 The public MCP service is anonymous and read-only. It exposes tools for searching the NTComponents catalog, reading component details, and retrieving generated documentation without cloning this repository. Client requests are rate-limited; applications should cache stable documentation results and retry `429 Too Many Requests` responses using the returned `Retry-After` value.
 
+## Start From The Template
+
+Create a Blazor Web App with NTComponents already set up:
+
+```powershell
+dotnet new install NTComponents.Templates
+dotnet new ntblazor -n MyApp
+cd MyApp
+dotnet run
+```
+
+The app has Material 3 light and dark themes, a navigation rail, and ASP.NET Core Identity pages to register, sign in, reset a password, and manage a profile. Those pages use static server rendering, with no interactive render mode. One sample page turns on Interactive Server for an `NTDataGrid`.
+
+- Add `-f net11.0` to target .NET 11. The default is .NET 10.
+- Accounts are stored in a SQLite file, `Data/app.db`, which is created on the first run in development.
+- No email is sent until you replace `IdentityNoOpEmailSender`. Until then, the page shown after registering has the link that confirms the account.
+- The phone number field turns off the `NTInputText` phone mask, because on .NET 11 a masked field needs JavaScript to post its value.
+
+To add NTComponents to an existing app, follow the steps below.
+
 ## Quick Getting Started
 
 ### 1. Install
@@ -235,6 +255,7 @@ The repository produces:
 - `NTComponents`: the core Blazor component library.
 - `NTComponents.AspNetCore`: ASP.NET Core support package.
 - `NTComponents.Extensions`: supporting extensions package.
+- `NTComponents.Templates`: `dotnet new` templates.
 
 The component package includes analyzer projects during build so component rules stay close to the public API.
 

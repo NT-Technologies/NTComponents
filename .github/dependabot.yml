@@ -24,6 +24,8 @@ updates:
       # fixes; submodules own their dependencies.
       - "NTComponents/NTComponents.csproj"
       - "Submodules/**"
+      # The template's NTComponents version is a placeholder that is filled in when the package is packed.
+      - "NTComponents.Templates/content/**"
     commit-message:
       prefix: "chore"
       include: "scope"

@@ -1,0 +1,41 @@
+body {
+    font-family: Roboto, sans-serif;
+    margin: 0;
+}
+
+h1, h2, h3 {
+    font-weight: 400;
+}
+
+h1:focus {
+    outline: none;
+}
+
+.cards {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    max-width: 48rem;
+}
+
+.account-form, .account-links {
+    max-width: 28rem;
+}
+
+    .account-form form {
+        display: grid;
+        gap: 1rem;
+    }
+
+.account-links {
+    margin-top: 1.5rem;
+}
+
+.page a:not([class]) {
+    color: var(--nt-color-primary);
+}
+
+.status-message {
+    margin-bottom: 1rem;
+    max-width: 28rem;
+}

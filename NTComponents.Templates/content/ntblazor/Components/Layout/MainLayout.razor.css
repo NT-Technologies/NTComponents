@@ -1,0 +1,37 @@
+.app-bar {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    min-height: 4rem;
+    padding: 0 1.5rem;
+}
+
+.app-name {
+    color: var(--nt-color-primary);
+    font-size: 1.25rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.page {
+    padding: 1.5rem;
+}
+
+#blazor-error-ui {
+    background: var(--nt-color-error-container);
+    bottom: 0;
+    box-sizing: border-box;
+    color: var(--nt-color-on-error-container);
+    display: none;
+    left: 0;
+    padding: 0.75rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+    }

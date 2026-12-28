@@ -1,0 +1,41 @@
+@inherits LayoutComponentBase
+
+<NTLayout>
+    <NTNavigationRail AriaLabel="Main navigation" OpenByDefault="true">
+        <NTNavigationRailItem Label="Home" Href="/" Match="NavLinkMatch.All" Icon="MaterialIcon.Home" />
+        <NTNavigationRailItem Label="Orders" Href="/orders" Icon="MaterialIcon.ReceiptLong" />
+        <AuthorizeView>
+            <Authorized>
+                <NTNavigationRailItem Label="Account" Href="/Account/Manage" Icon="MaterialIcon.AccountCircle" />
+                <NTNavigationRailItem Label="Log out" Type="ButtonType.Submit" form="logout-form" Icon="MaterialIcon.Logout" />
+                <form id="logout-form" action="/Account/Logout" method="post">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnUrl" value="" />
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <NTNavigationRailItem Label="Register" Href="/Account/Register" Icon="MaterialIcon.PersonAdd" />
+                <NTNavigationRailItem Label="Log in" Href="/Account/Login" Icon="MaterialIcon.Login" />
+            </NotAuthorized>
+        </AuthorizeView>
+    </NTNavigationRail>
+
+    <NTHeader>
+        <div class="app-bar">
+            <a class="app-name" href="/">NTBlazorApp.1</a>
+            <NTThemeToggle AllowContrastSelection="false" />
+        </div>
+    </NTHeader>
+
+    <NTBody>
+        <div class="page">
+            @Body
+        </div>
+    </NTBody>
+</NTLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

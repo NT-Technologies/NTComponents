@@ -1,0 +1,25 @@
+@page "/orders"
+@rendermode InteractiveServer
+
+<PageTitle>Orders</PageTitle>
+
+<h1>Orders</h1>
+<p>This page uses Interactive Server. Select a column header to sort.</p>
+
+<NTDataGrid TItem="Order" Items="_orders" Caption="Recent orders" ShowPagination="true" AllowMultiSort="false">
+    <NTPropertyColumn TItem="Order" TValue="int" Title="Order" Property="order => order.Id" InitialSortDirection="SortDirection.Descending" />
+    <NTPropertyColumn TItem="Order" TValue="string" Title="Customer" Property="order => order.Customer" />
+    <NTPropertyColumn TItem="Order" TValue="DateOnly" Title="Placed" Property="order => order.Placed" Format="MMM d, yyyy" />
+    <NTPropertyColumn TItem="Order" TValue="decimal" Title="Total" Property="order => order.Total" Format="C" TextAlign="NTTextAlign.Right" HeaderTextAlign="NTTextAlign.Right" />
+</NTDataGrid>
+
+@code {
+    private static readonly string[] _customers = ["Ada Lovelace", "Alan Turing", "Grace Hopper", "Katherine Johnson"];
+
+    // Sample data. Replace it with a query from your database.
+    private readonly IQueryable<Order> _orders = Enumerable.Range(1, 42)
+        .Select(index => new Order(1000 + index, _customers[index % _customers.Length], new DateOnly(2026, 1, 1).AddDays(index * 3), 19.95m + index * 37 % 400))
+        .AsQueryable();
+
+    private sealed record Order(int Id, string Customer, DateOnly Placed, decimal Total);
+}
