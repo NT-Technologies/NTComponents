@@ -1,3 +1,4 @@
+@use '../Buttons/buttonFocusRing' as focus;
 @use '../Styles/_Variables/_colors.scss' as colors;
 @use '../Styles/_Variables/_corner-radius.scss' as corner-radius;
 @use '../Styles/_Variables/_elevation.scss' as elevation;
@@ -12,6 +13,7 @@
     --nt-scheduler-month-lane-height: 28px;
     --nt-scheduler-month-week-height: calc(var(--nt-scheduler-month-day-header-height) + 4 * var(--nt-scheduler-month-lane-height));
     --nt-scheduler-row-height: 56px;
+    --nt-scheduler-sticky-header-height: 156px;
 
     display: flex;
     flex-direction: column;
@@ -92,6 +94,38 @@
             font-weight: typescale.$nt-typescale-label-large-font-weight;
             line-height: typescale.$nt-typescale-label-large-line-height;
             letter-spacing: 0;
+        }
+
+        .month-day,
+        .all-day-drop-zone,
+        .time-slot {
+            position: relative;
+            box-sizing: border-box;
+            user-select: none;
+
+            &:focus-visible {
+                outline: none;
+
+                // The ring sits above the events that can cover a slot, without taking their clicks.
+                &::after {
+                    position: absolute;
+                    inset: 0;
+                    z-index: 7;
+                    content: '';
+                    pointer-events: none;
+                    @include focus.nt-button-focus-ring;
+                    outline-offset: -3px;
+                }
+            }
+        }
+
+        // Keeps keyboard focus from landing under the sticky headers and time gutter.
+        .month-day,
+        .all-day-drop-zone,
+        .time-slot,
+        .event {
+            scroll-margin-block-start: var(--nt-scheduler-sticky-header-height);
+            scroll-margin-inline-start: var(--nt-scheduler-time-gutter-width);
         }
 
         .month-day {
@@ -274,6 +308,14 @@
             &:hover {
                 background: colors.$nt-color-surface-container-low;
             }
+
+            &[aria-selected='true'] {
+                background: color-mix(in srgb, colors.$nt-color-primary 18%, transparent);
+
+                @media (forced-colors: active) {
+                    background: Highlight;
+                }
+            }
         }
 
         .event {
@@ -296,6 +338,11 @@
                 cursor: grab;
                 touch-action: none;
                 user-select: none;
+            }
+
+            &:focus-visible {
+                outline: 2px solid currentColor;
+                outline-offset: -4px;
             }
 
             &.event-dragging {
@@ -483,6 +530,8 @@
     }
 
     @media #{measurements.$small-and-down} {
+        --nt-scheduler-sticky-header-height: 224px;
+
         padding: 4px;
 
         ::deep {

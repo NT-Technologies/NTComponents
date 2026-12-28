@@ -6,6 +6,7 @@
 * **tabs:** docked NTPopoutTab content fills the tab panel height, matching NTTab
 * **editor:** blurring NTRichTextEditor without an edit no longer resends the value or fires `BindAfter`; it only marks an untouched field touched for validation and raises `OnBlurCallback`
 * **form:** with `BindOnInput` off, NTInputText, NTTextArea, NTInputNumeric, NTInputCurrency, NTInputColor, and NTInputDateTime no longer fire `BindAfter` on a blur without a change; a change still reports once, at the next blur. Use `OnBlurCallback` to react to every blur
+* **scheduler:** NTScheduler works by keyboard. Empty slots are tab stops only when `SlotClicked` or `SlotSelected` is set, and then each has a name, arrow keys, Home, and End move between them, Shift with Up, Down, Home, or End extends a time range, and Enter or Space activates. Events are tab stops when `EventClicked` is set ([#213](https://github.com/NT-Technologies/NTComponents/issues/213))
 * **editor:** embedded iframes are sandboxed (`allow-scripts allow-same-origin allow-popups allow-presentation`), and iframes whose source is the page's own origin are refused. Existing content with a same-origin iframe loses that iframe when it is loaded into the editor
 
 
@@ -19,6 +20,7 @@
 
 * **form:** on .NET 11, NTInputCurrency, a phone-masked NTInputText, NTTypeahead, NTCombobox, and NTRichTextEditor post their value through an `<nt-form-value>` element instead of a hidden input. The element is defined by NTComponents' script, which Blazor loads, so these fields post nothing when JavaScript is off or when the form is submitted before `blazor.web.js` starts. A prefilled optional field submitted that way is bound as null
 * **form:** on .NET 11, component tests that query `input[type=hidden]` for those fields' posted value should query `nt-form-value` instead, and every named NT input renders an empty `.nt-input-error-text` element with the `hidden` attribute for the client messages, so tests that expect no error element should check for `.nt-input-error-text:not([hidden])`
+* **scheduler:** NTScheduler markup changed. Slots and month days are `div` elements instead of `button`, time slots sit in a new wrapper inside `.timed-day`, events are `div role="button"` instead of `article` when `EventClicked` is set, and month view is a `group` instead of a `grid`. Update CSS and tests that select the old elements
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
 
