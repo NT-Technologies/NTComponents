@@ -13,12 +13,18 @@
          lang="@ElementLang"
          data-nt-scheduler="true"
          data-nt-scheduler-snap-minutes="@DragSnapMinutes"
-         data-nt-scheduler-drag-enabled="@(AllowDraggingEvents ? "true" : "false")"
-         data-nt-scheduler-range-select-enabled="@(SlotSelected.HasDelegate ? "true" : "false")"
-         data-nt-scheduler-slot-click-enabled="@(SlotClicked.HasDelegate ? "true" : "false")"
+         data-nt-scheduler-drag-enabled="@(CanDragEvents ? "true" : "false")"
+         data-nt-scheduler-range-select-enabled="@(CanSelectSlots ? "true" : "false")"
+         data-nt-scheduler-slot-click-enabled="@(CanClickSlots ? "true" : "false")"
+         data-nt-connecting="@(ConnectionState == NTConnectionState.Connecting ? "true" : null)"
          aria-label="@AriaLabel">
-    @if (!HideDateControls) {
+    @if (!HideDateControls && ConnectionState == NTConnectionState.Static) {
         <header class="toolbar">
+            <span class="view-title">@ViewTitle</span>
+        </header>
+    }
+    else if (!HideDateControls) {
+        <header class="toolbar" inert="@(ConnectionState == NTConnectionState.Connecting)">
             <div class="date-navigation" aria-label="Calendar navigation">
                 <NTIconButton Icon="MaterialIcon.ChevronLeft" AriaLabel="@PreviousButtonAriaLabel" OnClickCallback="@(_ => PreviousPageAsync())" />
                 <NTButton Label="@TodayButtonLabel" Variant="NTButtonVariant.Text" OnClickCallback="@(_ => GoToTodayAsync())" />

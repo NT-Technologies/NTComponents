@@ -17,7 +17,7 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
     CompatibilitySummary = "Renders scheduler markup in static SSR and enhances date navigation, view switching, opening a crowded month day, event dragging, resizing, and time-range selection interactively.",
-    CompatibilityDetails = "Static SSR emits the selected calendar view and its events. The toolbar's date and view navigation, opening a month day with hidden events, drag-and-drop, resizing, and time-range selection require an interactive render mode.")]
+    CompatibilityDetails = "Static SSR emits the selected calendar view, its title, and its events, without the controls that cannot work there. The toolbar's date and view navigation, opening a month day with hidden events, drag-and-drop, resizing, and time-range selection require an interactive render mode.")]
 public partial class NTScheduler<TEventType> where TEventType : NTEvent {
     /// <summary>
     ///     Gets the isolated JavaScript module path for <see cref="NTScheduler{TEventType}" />.
@@ -234,6 +234,14 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
     [Parameter]
     public EventCallback<NTSchedulerView> ViewChanged { get; set; }
 
+    private bool CanClickEvents => EventClicked.HasDelegate && ConnectionState == NTConnectionState.Connected;
+
+    private bool CanClickSlots => SlotClicked.HasDelegate && ConnectionState == NTConnectionState.Connected;
+
+    private bool CanDragEvents => AllowDraggingEvents && ConnectionState == NTConnectionState.Connected;
+
+    private bool CanSelectSlots => SlotSelected.HasDelegate && ConnectionState == NTConnectionState.Connected;
+
     private DateOnly DisplayDate => ToDisplayDate(Date);
 
     private DateOnly PickerDate => View == NTSchedulerView.Week ? StartOfWeek(DisplayDate) : DisplayDate;
@@ -268,7 +276,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         var sequence = 0;
         var today = ToDisplayDate(DateTimeOffset.Now);
         var infos = GetEventInfos();
-        var hasSlotClicked = SlotClicked.HasDelegate;
+        var canClickSlots = CanClickSlots;
         builder.OpenElement(sequence++, "div");
         builder.AddAttribute(sequence++, "class", "month-view");
         builder.AddAttribute(sequence++, "role", "group");
@@ -292,12 +300,12 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
             for (var dayIndex = 0; dayIndex < week.Length; dayIndex++) {
                 var date = week[dayIndex];
                 builder.OpenElement(sequence++, "div");
-                AddSlotAttributes(builder, ref sequence, "button", hasSlotClicked ? FormatDateLabel(date) : null, date == dates[0]);
+                AddSlotAttributes(builder, ref sequence, "button", canClickSlots ? FormatDateLabel(date) : null, date == dates[0]);
                 builder.AddAttribute(sequence++, "class", GetMonthDayClass(date, today));
                 builder.AddAttribute(sequence++, "style", $"grid-column: {dayIndex + 1};");
                 builder.AddAttribute(sequence++, "data-nt-scheduler-drop-date", FormatDate(date));
                 builder.AddAttribute(sequence++, "data-nt-scheduler-all-day", "true");
-                builder.AddAttribute(sequence++, "onclick", hasSlotClicked ? EventCallback.Factory.Create<MouseEventArgs>(this, () => InvokeSlotClickedAsync(date, null)) : default);
+                builder.AddAttribute(sequence++, "onclick", canClickSlots ? EventCallback.Factory.Create<MouseEventArgs>(this, () => InvokeSlotClickedAsync(date, null)) : default);
                 builder.OpenElement(sequence++, "span");
                 builder.AddAttribute(sequence++, "class", "day-number");
                 builder.AddContent(sequence++, date.Day.ToString(_culture));
@@ -307,7 +315,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
                 // A multi-day event keeps its lane all week, so count the hidden segments covering this day rather than the day's events.
                 var hiddenCount = segments.Count(s => s.Lane >= MonthLaneCount && s.StartDate <= date && s.EndDate >= date);
                 if (hiddenCount > 0) {
-                    BuildMoreEventsButton(builder, ref sequence, date, dayIndex + 1, hiddenCount);
+                    BuildMoreEvents(builder, ref sequence, date, dayIndex + 1, hiddenCount);
                 }
             }
 
@@ -474,7 +482,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         var sequence = 0;
         var today = ToDisplayDate(DateTimeOffset.Now);
         var infos = GetEventInfos();
-        var hasSlotClicked = SlotClicked.HasDelegate;
+        var canClickSlots = CanClickSlots;
         builder.OpenElement(sequence++, "div");
         builder.AddAttribute(sequence++, "class", "agenda-view");
 
@@ -515,12 +523,12 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         for (var dayIndex = 0; dayIndex < visibleDates.Count; dayIndex++) {
             var date = visibleDates[dayIndex];
             builder.OpenElement(sequence++, "div");
-            AddSlotAttributes(builder, ref sequence, "button", hasSlotClicked ? $"{FormatDateLabel(date)}, all day" : null, dayIndex == 0);
+            AddSlotAttributes(builder, ref sequence, "button", canClickSlots ? $"{FormatDateLabel(date)}, all day" : null, dayIndex == 0);
             builder.AddAttribute(sequence++, "class", "all-day-drop-zone");
             builder.AddAttribute(sequence++, "style", $"grid-column: {dayIndex + 1};");
             builder.AddAttribute(sequence++, "data-nt-scheduler-drop-date", FormatDate(date));
             builder.AddAttribute(sequence++, "data-nt-scheduler-all-day", "true");
-            builder.AddAttribute(sequence++, "onclick", hasSlotClicked ? EventCallback.Factory.Create<MouseEventArgs>(this, () => InvokeSlotClickedAsync(date, null)) : default);
+            builder.AddAttribute(sequence++, "onclick", canClickSlots ? EventCallback.Factory.Create<MouseEventArgs>(this, () => InvokeSlotClickedAsync(date, null)) : default);
             builder.CloseElement();
         }
 
@@ -553,8 +561,9 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
     }
 
     private void BuildTimedDay(RenderTreeBuilder builder, ref int sequence, DateOnly date, List<EventInfo> infos, bool isFirstDay) {
-        var hasSlotClicked = SlotClicked.HasDelegate;
-        var dateLabel = hasSlotClicked || SlotSelected.HasDelegate ? FormatDateLabel(date) : null;
+        var canClickSlots = CanClickSlots;
+        var canSelectSlots = CanSelectSlots;
+        var dateLabel = canClickSlots || canSelectSlots ? FormatDateLabel(date) : null;
         builder.OpenElement(sequence++, "div");
         builder.AddAttribute(sequence++, "class", "timed-day");
         builder.AddAttribute(sequence++, "data-nt-scheduler-drop-date", FormatDate(date));
@@ -564,14 +573,14 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         builder.OpenElement(sequence++, "div");
         builder.AddAttribute(sequence++, "role", dateLabel is null ? null : "listbox");
         builder.AddAttribute(sequence++, "aria-label", dateLabel);
-        builder.AddAttribute(sequence++, "aria-multiselectable", SlotSelected.HasDelegate ? "true" : null);
+        builder.AddAttribute(sequence++, "aria-multiselectable", canSelectSlots ? "true" : null);
         for (var minute = 0; minute < MinutesPerDay; minute += 60) {
             var slotMinute = minute;
             builder.OpenElement(sequence++, "div");
             AddSlotAttributes(builder, ref sequence, "option", dateLabel is null ? null : $"{dateLabel}, {new TimeOnly(minute / 60, 0).ToString("t", _culture)}", isFirstDay && minute == InitialTabStopMinute);
             builder.AddAttribute(sequence++, "class", "time-slot");
             builder.AddAttribute(sequence++, "data-nt-scheduler-drop-slot", slotMinute.ToString(CultureInfo.InvariantCulture));
-            builder.AddAttribute(sequence++, "onclick", hasSlotClicked ? EventCallback.Factory.Create<MouseEventArgs>(this, args => InvokeSlotClickedAsync(date, GetClickedSlotMinute(slotMinute, args.OffsetY))) : default);
+            builder.AddAttribute(sequence++, "onclick", canClickSlots ? EventCallback.Factory.Create<MouseEventArgs>(this, args => InvokeSlotClickedAsync(date, GetClickedSlotMinute(slotMinute, args.OffsetY))) : default);
             builder.CloseElement();
         }
         builder.CloseElement();
@@ -589,8 +598,17 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         builder.AddAttribute(sequence++, "aria-label", label);
     }
 
-    private void BuildMoreEventsButton(RenderTreeBuilder builder, ref int sequence, DateOnly date, int column, int hiddenCount) {
+    private void BuildMoreEvents(RenderTreeBuilder builder, ref int sequence, DateOnly date, int column, int hiddenCount) {
         var label = $"+{hiddenCount.ToString(_culture)} more";
+        if (ConnectionState != NTConnectionState.Connected) {
+            builder.OpenElement(sequence++, "span");
+            builder.AddAttribute(sequence++, "class", "more-events");
+            builder.AddAttribute(sequence++, "style", $"grid-column: {column};");
+            builder.AddContent(sequence++, label);
+            builder.CloseElement();
+            return;
+        }
+
         builder.OpenElement(sequence++, "button");
         builder.AddAttribute(sequence++, "type", "button");
         builder.AddAttribute(sequence++, "class", "more-events");
@@ -625,7 +643,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         builder.AddAttribute(sequence++, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => EventClicked.InvokeAsync(segment.Event)));
         builder.AddEventStopPropagationAttribute(sequence++, "onclick", true);
 
-        var renderResizeHandles = AllowDraggingEvents && !monthSegment && !segment.IsMultiDay;
+        var renderResizeHandles = CanDragEvents && !monthSegment && !segment.IsMultiDay;
         if (renderResizeHandles) {
             builder.OpenElement(sequence++, "span");
             builder.AddAttribute(sequence++, "class", "resize-handle resize-handle-start");
@@ -664,6 +682,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
 
     private List<EventInfo> GetEventInfos() {
         var infos = new List<EventInfo>(Events.Count);
+        var canClickEvents = CanClickEvents;
         foreach (var @event in Events) {
             var displayStart = TimeZoneInfo.ConvertTime(@event.EventStart, TimeZone);
             var displayEnd = TimeZoneInfo.ConvertTime(@event.EventEnd, TimeZone);
@@ -679,7 +698,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
                 endDate,
                 (displayStart.Hour * 60) + displayStart.Minute,
                 (displayEnd.Hour * 60) + displayEnd.Minute,
-                EventClicked.HasDelegate ? GetEventLabel(@event, displayStart, displayEnd, startDate, endDate) : null));
+                canClickEvents ? GetEventLabel(@event, displayStart, displayEnd, startDate, endDate) : null));
         }
 
         return infos;
@@ -878,10 +897,10 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
     private string GetEventClass(SchedulerEventSegment segment, bool monthSegment) => CssClassBuilder.Create("event")
         .AddClass("event-month", monthSegment)
         .AddClass("event-timed", !monthSegment && !segment.Event.IsAllDay)
-        .AddClass("event-draggable", AllowDraggingEvents)
+        .AddClass("event-draggable", CanDragEvents)
         .AddClass("event-continues-before", segment.ContinuesBefore)
         .AddClass("event-continues-after", segment.ContinuesAfter)
-        .AddRipple(EventClicked.HasDelegate)
+        .AddRipple(segment.Label is not null)
         .Build();
 
     private string? GetEventStyle(SchedulerEventSegment segment, bool monthSegment) {

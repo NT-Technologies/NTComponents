@@ -13,7 +13,7 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.InteractiveRequired,
     CompatibilitySummary = "Requires Blazor interactivity for step navigation and submission workflow.",
-    CompatibilityDetails = "The initial step can render statically, but next, previous, skip, step-indicator navigation, validation, and submit depend on component state and an interactive render mode.")]
+    CompatibilityDetails = "The initial step and the step names can render statically, without the buttons, but next, previous, skip, step-indicator navigation, validation, and submit depend on component state and an interactive render mode.")]
 public partial class NTWizard : NTComponentBase, IDisposable {
 
     /// <summary>
@@ -163,6 +163,8 @@ public partial class NTWizard : NTComponentBase, IDisposable {
     private bool _activeStepIndexParameterInitialized;
     private bool _currentStepFormIsValid = true;
     private EditContext? _currentStepEditContext;
+    private bool IsConnected => ConnectionState == NTConnectionState.Connected;
+    private bool IsConnecting => ConnectionState == NTConnectionState.Connecting;
     private bool CanSkipCurrentStep => AllowSkippingOptionalSteps && _currentStep?.Optional == true && HasNextEnterableStep;
     private bool HasNextEnterableStep => FindNextEnterableStepIndex(_stepIndex) is not null;
     private bool HasPreviousEnterableStep => FindPreviousEnterableStepIndex(_stepIndex) is not null;
@@ -525,7 +527,8 @@ public partial class NTWizard : NTComponentBase, IDisposable {
 
         if (editContext is null) {
             DetachCurrentStepValidationSubscription();
-            shouldRender = SetCurrentStepFormValidity(formStep is null);
+            // A prerendered form never reports its edit context, so check the model to match what shows once Blazor connects.
+            shouldRender = SetCurrentStepFormValidity(formStep is null || GetStepValidityWithoutMessageEmission(formStep));
             return shouldRender;
         }
 

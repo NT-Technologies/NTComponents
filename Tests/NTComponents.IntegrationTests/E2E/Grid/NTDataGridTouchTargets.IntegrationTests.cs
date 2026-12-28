@@ -13,12 +13,11 @@ public class NTDataGridTouchTargets_IntegrationTests : IAsyncLifetime {
     public ValueTask DisposeAsync() => _fixture.DisposeAsync();
 
     [Fact]
-    public async Task TouchScreen_PaginationDropdownsAndSortHeaderAreAtLeast48PxTall() {
+    public async Task TouchScreen_StaticPaginationControlsAndSortHeaderAreAtLeast48PxTall() {
         var page = await OpenStaticGridAsync(string.Empty);
 
         var targets = new Dictionary<string, ILocator> {
             ["Next page"] = page.GetByRole(AriaRole.Link, new() { Name = "Next page", Exact = true }),
-            ["Rows per page"] = page.GetByRole(AriaRole.Combobox, new() { Name = "Rows per page" }),
             ["Go to page"] = page.GetByRole(AriaRole.Combobox, new() { Name = "Go to page" }),
             ["Order sort header"] = page.GetByRole(AriaRole.Link, new() { Name = "Order", Exact = true })
         };
@@ -26,6 +25,17 @@ public class NTDataGridTouchTargets_IntegrationTests : IAsyncLifetime {
         foreach (var (name, target) in targets) {
             (await GetHeightAsync(target)).Should().BeGreaterThanOrEqualTo(_touchTargetSize, $"{name} is a touch target");
         }
+    }
+
+    [Fact]
+    public async Task TouchScreen_PageSizeDropdownIsAtLeast48PxTall() {
+        // A static page shows the page size as text, so this needs a page that connects.
+        await _fixture.Page.SetViewportSizeAsync(390, 900);
+        await _fixture.Page.GotoAsync($"{_fixture.ServerAddress}/paginated");
+
+        var height = await GetHeightAsync(_fixture.Page.Locator(".nt-pagination-page-size select").First);
+
+        height.Should().BeGreaterThanOrEqualTo(_touchTargetSize);
     }
 
     [Fact]

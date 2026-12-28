@@ -39,6 +39,36 @@ public class NTWizard_Tests : BunitContext {
     }
 
     [Fact]
+    public void While_Connecting_Step_Names_Are_Text_And_Buttons_Are_Inert() {
+        SetRendererInfo(new RendererInfo("Static", false));
+        var cut = RenderWizardWithThreeSteps(wizard => wizard.SetAssignedRenderMode(RenderMode.InteractiveServer));
+
+        cut.Find("div.nt-wizard").GetAttribute("data-nt-connecting").Should().Be("true");
+        cut.FindAll(".nt-wizard-step-button").Should().HaveCount(3).And.OnlyContain(step => step.LocalName == "span" && !step.HasAttribute("tabindex") && step.TextContent.Contains("Step"));
+        cut.FindAll("[role='tab'], [role='tablist']").Should().BeEmpty();
+        cut.FindAll(".nt-wizard-buttons button").Should().NotBeEmpty().And.OnlyContain(button => button.HasAttribute("inert") && !button.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void On_A_Static_Page_Only_Step_Names_And_Content_Render() {
+        SetRendererInfo(new RendererInfo("Static", false));
+        var cut = RenderWizardWithThreeSteps();
+
+        cut.FindAll("button, .nt-wizard-buttons").Should().BeEmpty();
+        cut.FindAll("span.nt-wizard-step-button").Should().HaveCount(3);
+        cut.Find("div.nt-wizard-content").TextContent.Should().Contain("Step 1 content");
+        cut.Find("div.nt-wizard").HasAttribute("data-nt-connecting").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Once_Connected_Steps_Are_Tabs_And_Buttons_Are_Not_Inert() {
+        var cut = RenderWizardWithThreeSteps();
+
+        cut.FindAll("[role='tablist'] button[role='tab']").Should().HaveCount(3);
+        cut.FindAll("[inert], [data-nt-connecting]").Should().BeEmpty();
+    }
+
+    [Fact]
     public void PushNavigationToBottom_False_Removes_Bottom_Placement_Class() {
         var cut = RenderWizardWithThreeSteps(wizard => wizard.Add(w => w.PushNavigationToBottom, false));
 

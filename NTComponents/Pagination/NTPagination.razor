@@ -4,15 +4,21 @@
 
 <nav @attributes="AdditionalAttributes" id="@ElementId" lang="@ElementLang" title="@ElementTitle" class="@ElementClass" style="@ElementStyle" aria-label="@AriaLabel">
     @if (_pageSizeOptions.Length > 0) {
-        @if (RendererInfo.IsInteractive || PageSizeHref is null) {
+        @if (IsConnected || (PageSizeHref is null && ConnectionState == NTConnectionState.Connecting)) {
             <label class="nt-pagination-page-size">
                 <span>@PageSizeLabel</span>
-                <select value="@CurrentPageSize" disabled="@(!RendererInfo.IsInteractive)" @onchange="ChangePageSizeAsync">
+                <select value="@CurrentPageSize" inert="@(!IsConnected)" @onchange="ChangePageSizeAsync">
                     @foreach (var pageSizeOption in _pageSizeOptions) {
                         <option value="@pageSizeOption">@pageSizeOption</option>
                     }
                 </select>
             </label>
+        }
+        else if (PageSizeHref is null) {
+            <div class="nt-pagination-page-size">
+                <span>@PageSizeLabel</span>
+                <span>@CurrentPageSize</span>
+            </div>
         }
         else {
             <div class="nt-pagination-page-size" role="group" aria-label="@PageSizeLabel">
@@ -44,7 +50,7 @@
                 <span>Page</span>
                 @if (PageCount <= _maxPageJumpOptions) {
                     <select aria-label="Go to page" value="@(CurrentPageIndex + 1)" onchange="@PageJumpOnChange"
-                            data-nt-page-href="@(RendererInfo.IsInteractive ? null : _pageHrefTemplate)">
+                            data-nt-page-href="@(IsConnected ? null : _pageHrefTemplate)">
                         @for (var pageNumber = 1; pageNumber <= PageCount; pageNumber++) {
                             <option value="@pageNumber">@pageNumber</option>
                         }

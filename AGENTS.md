@@ -34,6 +34,14 @@ Follow `.editorconfig`:
 Keep related component files co-located and consistently named (example: `NTButton.razor`, `NTButton.razor.cs`, `NTButton.razor.scss`).
 For component SCSS, do not use `__`/BEM-style CSS class names. Prefer nested classes under the component root and normal SCSS nesting best practices instead.
 
+### Controls before Blazor connects
+A component handles the controls it draws itself; the app decides about the controls it places, such as an `NTButton`. Controls that need Blazor must not look or act usable before it connects. Check `ConnectionState` on `NTComponentBase`:
+- **Connecting** (prerendered): keep the control's normal colors. Give no hover effect, click, or tab stop. Use `inert` on buttons and other plain controls, but not on content such as rows, events, or step names, because `inert` hides it from screen readers. Set `data-nt-connecting` on the component's root and style the `progress` cursor from it; an `inert` element cannot show its own cursor.
+- **Static** (no render mode): do not draw controls that cannot work. Keep the information in them as text.
+- **Connected**: works as normal. Missing renderer info counts as connected, so apps' bUnit tests keep working.
+
+Links, submit and reset buttons, and controls that run on the library's own script work without Blazor and need none of this. Test all three states.
+
 ## Testing Guidelines
 Use xUnit v3 + bUnit for C# tests and Playwright for browser E2E coverage. Use Jest for JS modules.
 - C# test files: `*.Tests.cs`

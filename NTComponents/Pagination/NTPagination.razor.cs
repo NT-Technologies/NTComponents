@@ -16,7 +16,7 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
     CompatibilitySummary = "Renders page links in static SSR and raises page and page-size changes interactively.",
-    CompatibilityDetails = "Static SSR renders links built from PageHrefTemplate, a page dropdown that navigates through a small script, and page-size links when PageSizeHref is set (otherwise a disabled page-size select). Interactive rendering handles clicks and selections in .NET.")]
+    CompatibilityDetails = "Static SSR renders links built from PageHrefTemplate, a page dropdown that navigates through a small script, and page-size links when PageSizeHref is set (otherwise the page size as text). Interactive rendering handles clicks and selections in .NET.")]
 public partial class NTPagination {
     // The page dropdown renders at every width (CSS shows it below the large breakpoint), so very large page counts fall back to text.
     private const int _maxPageJumpOptions = 1_000;
@@ -60,7 +60,7 @@ public partial class NTPagination {
     [Parameter, EditorRequired]
     public string PageHrefTemplate { get; set; } = PagePlaceholder;
 
-    /// <summary>Gets or sets a builder for page-size links. When set, static SSR renders page-size links instead of a disabled select.</summary>
+    /// <summary>Gets or sets a builder for page-size links. When set, static SSR renders page-size links instead of the page size as text.</summary>
     [Parameter]
     public Func<int, string>? PageSizeHref { get; set; }
 
@@ -83,6 +83,8 @@ public partial class NTPagination {
         .AddFromAdditionalAttributes(AdditionalAttributes)
         .Build();
 
+    private bool IsConnected => ConnectionState == NTConnectionState.Connected;
+
     private int CurrentPageIndex => Math.Max(0, PageIndex);
 
     private int CurrentPageSize => Math.Max(1, PageSize);
@@ -94,10 +96,10 @@ public partial class NTPagination {
     private bool CanGoToNextPage => CurrentPageIndex < PageCount - 1;
 
     // Interactive clicks are handled in .NET; without the opt-out, enhanced navigation also follows the link.
-    private string? EnhanceNav => RendererInfo.IsInteractive ? "false" : null;
+    private string? EnhanceNav => IsConnected ? "false" : null;
 
     // Static SSR has no .NET event handling, so the page dropdown navigates through an inline handler there instead.
-    private object PageJumpOnChange => RendererInfo.IsInteractive
+    private object PageJumpOnChange => IsConnected
         ? EventCallback.Factory.Create<ChangeEventArgs>(this, JumpToPageAsync)
         : "window.NTComponents?.jumpToPage(this)";
 

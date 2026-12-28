@@ -1,0 +1,8 @@
+<NTButton Label="Save changes" Disabled="@(!RendererInfo.IsInteractive)" OnClickCallback="Save" />
+<p>Saved <output>@_saveCount</output> times.</p>
+
+@code {
+    private int _saveCount;
+
+    private void Save() => _saveCount++;
+}

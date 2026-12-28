@@ -1,5 +1,6 @@
 @namespace NTComponents
 @typeparam TItem where TItem : class
+@using NTComponents.Core
 @using NTComponents.Virtualization
 
 <CascadingValue Value="this" IsFixed="true">
@@ -7,11 +8,11 @@
     @ColumnBoundary
 </CascadingValue>
 
-<div @attributes="_rootAttributes" class="@RootClass" style="@_style">
-    @if (RowDetailTemplate is not null && ShowExpandAllButton) {
+<div @attributes="_rootAttributes" class="@RootClass" style="@_style" data-nt-connecting="@(ConnectionState == NTConnectionState.Connecting && (OnRowClicked.HasDelegate || RowDetailTemplate is not null) ? "true" : null)">
+    @if (ShowsExpansionControls && ShowExpandAllButton) {
         <div class="nt-data-grid-expansion-toolbar">
             <NTButton Label="@(AllRowsExpanded ? "Collapse all" : "Expand all")" Variant="NTButtonVariant.Text"
-                      Disabled="@(!RendererInfo.IsInteractive)" OnClickCallback="@(() => SetAllRowsExpandedAsync(!AllRowsExpanded))" />
+                      inert="@(ConnectionState == NTConnectionState.Connecting)" OnClickCallback="@(() => SetAllRowsExpandedAsync(!AllRowsExpanded))" />
         </div>
     }
     <div class="nt-data-grid-scroll" style="@ScrollStyle" data-nt-drag-scroll="@DragToScroll">
@@ -21,7 +22,7 @@
             }
             @if (_columns.Count > 0) {
                 <colgroup>
-                    @if (RowDetailTemplate is not null) {
+                    @if (ShowsExpansionControls) {
                         <col class="nt-data-grid-expansion-column" />
                     }
                     @foreach (var column in _columns) {
@@ -31,7 +32,7 @@
             }
             <thead>
                 <tr aria-rowindex="1">
-                    @if (RowDetailTemplate is not null) {
+                    @if (ShowsExpansionControls) {
                         <th scope="col" class="nt-data-grid-header-cell"><span class="nt-data-grid-header-label">Details</span></th>
                     }
                     @foreach (var column in _columns) {
@@ -126,7 +127,7 @@
 
     private RenderFragment RenderExpansionCell(TItem item, bool expanded) => @<td class="nt-data-grid-cell nt-data-grid-expansion-cell" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
         <NTButton Label="@(expanded ? CollapseRowText : ExpandRowText)" Variant="NTButtonVariant.Text"
-                  Disabled="@(!RendererInfo.IsInteractive)" aria-expanded="@(expanded ? "true" : "false")"
+                  inert="@(ConnectionState == NTConnectionState.Connecting)" aria-expanded="@(expanded ? "true" : "false")"
                   OnClickCallback="@(() => ToggleRowExpandedAsync(item))" />
     </td>;
 
