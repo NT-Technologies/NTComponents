@@ -16,8 +16,8 @@ namespace NTComponents;
 /// <typeparam name="TEventType">The event type.</typeparam>
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
-    CompatibilitySummary = "Renders scheduler markup in static SSR and enhances date navigation, view switching, event dragging, resizing, and time-range selection interactively.",
-    CompatibilityDetails = "Static SSR emits the selected calendar view and its events. The toolbar's date and view navigation, drag-and-drop, resizing, and time-range selection require an interactive render mode.")]
+    CompatibilitySummary = "Renders scheduler markup in static SSR and enhances date navigation, view switching, opening a crowded month day, event dragging, resizing, and time-range selection interactively.",
+    CompatibilityDetails = "Static SSR emits the selected calendar view and its events. The toolbar's date and view navigation, opening a month day with hidden events, drag-and-drop, resizing, and time-range selection require an interactive render mode.")]
 public partial class NTScheduler<TEventType> where TEventType : NTEvent {
     /// <summary>
     ///     Gets the isolated JavaScript module path for <see cref="NTScheduler{TEventType}" />.
@@ -26,11 +26,13 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
 
     private const int InitialTabStopMinute = 8 * 60;
     private const int MinutesPerDay = 24 * 60;
+    private const int MonthLaneCount = 4;
     private static readonly TimeOnly EndOfDayTime = new(23, 59, 59, 999);
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
     private DotNetObjectReference<NTSchedulerJsInteropBridge>? _dotNetObjectRef;
     private IJSObjectReference? _isolatedJsModule;
     private NTSchedulerJsInteropBridge? _jsInteropBridge;
+    private DateTimeOffset? _monthDateBeforeDay;
     private string[]? _timeLabels;
 
     /// <summary>
@@ -61,6 +63,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         .AddBackgroundColor(BackgroundColor)
         .AddForegroundColor(TextColor)
         .AddVariable("nt-scheduler-row-height", $"{HourRowHeight}px")
+        .AddVariable("nt-scheduler-month-lane-count", MonthLaneCount.ToString(CultureInfo.InvariantCulture))
         .AddVariable("nt-scheduler-event-bg", EventBackgroundColor)
         .AddVariable("nt-scheduler-event-fg", EventTextColor)
         .Build();
@@ -300,9 +303,15 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
                 builder.AddContent(sequence++, date.Day.ToString(_culture));
                 builder.CloseElement();
                 builder.CloseElement();
+
+                // A multi-day event keeps its lane all week, so count the hidden segments covering this day rather than the day's events.
+                var hiddenCount = segments.Count(s => s.Lane >= MonthLaneCount && s.StartDate <= date && s.EndDate >= date);
+                if (hiddenCount > 0) {
+                    BuildMoreEventsButton(builder, ref sequence, date, dayIndex + 1, hiddenCount);
+                }
             }
 
-            BuildEventSegments(builder, ref sequence, segments, true);
+            BuildEventSegments(builder, ref sequence, segments.Where(s => s.Lane < MonthLaneCount), true);
 
             builder.CloseElement();
         }
@@ -578,6 +587,20 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         builder.AddAttribute(sequence++, "role", label is null ? null : role);
         builder.AddAttribute(sequence++, "tabindex", label is null ? null : isTabStop ? "0" : "-1");
         builder.AddAttribute(sequence++, "aria-label", label);
+    }
+
+    private void BuildMoreEventsButton(RenderTreeBuilder builder, ref int sequence, DateOnly date, int column, int hiddenCount) {
+        var label = $"+{hiddenCount.ToString(_culture)} more";
+        builder.OpenElement(sequence++, "button");
+        builder.AddAttribute(sequence++, "type", "button");
+        builder.AddAttribute(sequence++, "class", "more-events");
+        builder.AddAttribute(sequence++, "style", $"grid-column: {column};");
+        builder.AddAttribute(sequence++, "aria-label", $"{label}, {FormatDateLabel(date)}");
+        builder.AddAttribute(sequence++, "data-nt-scheduler-drop-date", FormatDate(date));
+        builder.AddAttribute(sequence++, "data-nt-scheduler-all-day", "true");
+        builder.AddAttribute(sequence++, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => OpenDayFromMonthAsync(date)));
+        builder.AddContent(sequence++, label);
+        builder.CloseElement();
     }
 
     private void BuildEventSegments(RenderTreeBuilder builder, ref int sequence, IEnumerable<SchedulerEventSegment> segments, bool monthSegment) {
@@ -926,6 +949,18 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         NTSchedulerView.Day => Date.AddDays(-1),
         _ => Date
     });
+
+    private async Task OpenDayFromMonthAsync(DateOnly date) {
+        _monthDateBeforeDay = Date;
+        await SetDisplayDateAsync(date);
+        await SetViewAsync(NTSchedulerView.Day);
+    }
+
+    private async Task ReturnToMonthAsync(DateTimeOffset monthDate) {
+        _monthDateBeforeDay = null;
+        await SetDateAsync(monthDate);
+        await SetViewAsync(NTSchedulerView.Month);
+    }
 
     private Task SetDisplayDateAsync(DateOnly date) => SetDateAsync(CreateDateTimeOffset(date, TimeOnly.MinValue));
 

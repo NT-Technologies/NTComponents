@@ -7,6 +7,7 @@
 * **editor:** blurring NTRichTextEditor without an edit no longer resends the value or fires `BindAfter`; it only marks an untouched field touched for validation and raises `OnBlurCallback`
 * **form:** with `BindOnInput` off, NTInputText, NTTextArea, NTInputNumeric, NTInputCurrency, NTInputColor, and NTInputDateTime no longer fire `BindAfter` on a blur without a change; a change still reports once, at the next blur. Use `OnBlurCallback` to react to every blur
 * **scheduler:** NTScheduler works by keyboard. Empty slots are tab stops only when `SlotClicked` or `SlotSelected` is set, and then each has a name, arrow keys, Home, and End move between them, Shift with Up, Down, Home, or End extends a time range, and Enter or Space activates. Events are tab stops when `EventClicked` is set ([#213](https://github.com/NT-Technologies/NTComponents/issues/213))
+* **scheduler:** month view shows "+N more" on a day with more events than fit, and choosing it opens that day in Day view. With `HideDateControls` set, a "Back to month" button returns to the month ([#214](https://github.com/NT-Technologies/NTComponents/issues/214))
 * **editor:** embedded iframes are sandboxed (`allow-scripts allow-same-origin allow-popups allow-presentation`), and iframes whose source is the page's own origin are refused. Existing content with a same-origin iframe loses that iframe when it is loaded into the editor
 
 
