@@ -1,0 +1,11 @@
+@page "/unreadable-input"
+@using LiveTest.Client.Components
+
+<h1>Unreadable input</h1>
+<p>Type <code>60-</code> in a number field or clear one part of a date, then save. The field keeps the text, shows an error, and the form does not submit.</p>
+
+<h2>InteractiveServer</h2>
+<UnreadableInputForm ModeKey="server" @rendermode="InteractiveServer" />
+
+<h2>InteractiveWebAssembly</h2>
+<UnreadableInputForm ModeKey="wasm" @rendermode="InteractiveWebAssembly" />

@@ -204,6 +204,7 @@ public abstract partial class NTInputBase<TValue> : NTFieldBase<TValue> {
     /// <param name="args">The focus event arguments.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
     protected override async Task OnBlurAsync(FocusEventArgs args) {
+        _badInput?.Show();
         await base.OnBlurAsync(args);
         if (_bindAfterPending) {
             _bindAfterPending = false;
@@ -217,6 +218,7 @@ public abstract partial class NTInputBase<TValue> : NTFieldBase<TValue> {
     /// <param name="newValue">The new text value.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
     protected virtual async Task OnInputAsync(string? newValue) {
+        _badInput?.OnInput(newValue);
         CurrentValueAsString = newValue;
         await BindAfterInputAsync();
     }
@@ -237,8 +239,13 @@ public abstract partial class NTInputBase<TValue> : NTFieldBase<TValue> {
 
     /// <inheritdoc />
     protected override void OnParametersSet() {
+        _badInput?.OnParametersSet();
         CacheNativeMetadata();
         base.OnParametersSet();
+        if (FieldDisabled) {
+            // The person cannot correct a disabled field, so it must not block the form.
+            _badInput?.Hide();
+        }
     }
 
     /// <inheritdoc />

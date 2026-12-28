@@ -1,0 +1,46 @@
+@using System.ComponentModel.DataAnnotations
+@using NTComponents
+
+<p data-testid="@($"{ModeKey}-runtime")">@ModeKey runtime: @(RendererInfo.IsInteractive ? "interactive" : "static")</p>
+
+<NTForm Model="@_model" FormName="@($"{ModeKey}-unreadable-form")" OnValidSubmit="@(() => _submits++)">
+    <DataAnnotationsValidator />
+    <NTInputNumeric TNumber="int" @bind-Value="_model.Amount" ElementId="@($"{ModeKey}-amount")" Label="Amount with a value" />
+    <NTInputNumeric TNumber="int" @bind-Value="_model.EmptyAmount" ElementId="@($"{ModeKey}-empty-amount")" Label="Empty amount" />
+    <NTInputNumeric TNumber="int" @bind-Value="_model.LiveAmount" ElementId="@($"{ModeKey}-live-amount")" Label="Amount bound while typing" BindOnInput="true" />
+    <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="_model.Date" ElementId="@($"{ModeKey}-date")" Label="Date with a value" />
+    <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="_model.EmptyDate" ElementId="@($"{ModeKey}-empty-date")" Label="Empty date" />
+    <NTButton Type="ButtonType.Submit" Label="Save" data-testid="@($"{ModeKey}-save")" />
+</NTForm>
+<button type="button" data-testid="@($"{ModeKey}-replace")" @onclick="Replace">Replace values</button>
+
+<p data-testid="@($"{ModeKey}-submits")">Valid submits: @_submits</p>
+<p data-testid="@($"{ModeKey}-bound")">Amount @Text(_model.Amount), empty amount @Text(_model.EmptyAmount), live amount @Text(_model.LiveAmount), date @(_model.Date?.ToString("yyyy-MM-dd") ?? "none"), empty date @(_model.EmptyDate?.ToString("yyyy-MM-dd") ?? "none")</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public string ModeKey { get; set; } = default!;
+
+    private readonly UnreadableModel _model = new();
+    private int _submits;
+
+    private static string Text(int? value) => value?.ToString() ?? "none";
+
+    private void Replace() {
+        _model.Amount = 60;
+        _model.EmptyAmount = 5;
+        _model.Date = new(2026, 6, 20);
+    }
+
+    private sealed class UnreadableModel {
+        public int? Amount { get; set; } = 60;
+
+        public int? EmptyAmount { get; set; }
+
+        public int? LiveAmount { get; set; } = 7;
+
+        public DateOnly? Date { get; set; } = new(2026, 6, 20);
+
+        public DateOnly? EmptyDate { get; set; }
+    }
+}

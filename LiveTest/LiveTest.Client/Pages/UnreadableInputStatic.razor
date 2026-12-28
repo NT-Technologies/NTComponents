@@ -1,0 +1,36 @@
+@page "/unreadable-input-static"
+@using System.ComponentModel.DataAnnotations
+@using NTComponents
+
+<h1>Unreadable input on a static page</h1>
+<p>Type <code>60-</code> in the number field or fill only part of the date, then save. The browser shows its own message and the form does not post.</p>
+
+<NTForm Model="Model" FormName="unreadable-static" OnValidSubmit="OnValidSubmit" data-testid="static-form">
+    <DataAnnotationsValidator />
+    <NTInputNumeric TNumber="int" @bind-Value="Model!.Amount" ElementId="static-amount" Label="Amount" />
+    <NTInputNumeric TNumber="int" @bind-Value="Model.Seats" ElementId="static-seats" Label="Required seats" />
+    <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="Model.Date" ElementId="static-date" Label="Date" />
+    <button type="submit">Save</button>
+</NTForm>
+
+<p data-testid="static-result">@_result</p>
+
+@code {
+    private string _result = "Not saved";
+
+    [SupplyParameterFromForm]
+    private StaticModel? Model { get; set; }
+
+    protected override void OnInitialized() => Model ??= new() { Seats = 2 };
+
+    private void OnValidSubmit() => _result = $"Saved amount {Model!.Amount?.ToString() ?? "none"}, seats {Model.Seats}, date {Model.Date?.ToString("yyyy-MM-dd") ?? "none"}";
+
+    private sealed class StaticModel {
+        public int? Amount { get; set; }
+
+        [Required]
+        public int? Seats { get; set; }
+
+        public DateOnly? Date { get; set; }
+    }
+}

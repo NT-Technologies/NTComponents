@@ -131,6 +131,8 @@
                @bind-value:set="InputHandler"
                @bind-value:event="@(EffectiveBindOnInput ? "oninput" : "onchange")"
                @onblur="BlurHandler"
+               onntbadinput="@BadInputHandler"
+               onntreadableinput="@ReadableInputHandler"
                @ref="Element" />
         @if (ShouldRenderFormPostValue && UsesFormValueElement) {
             <nt-form-value id="@FormPostInputId"

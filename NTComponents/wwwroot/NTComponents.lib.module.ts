@@ -1102,6 +1102,57 @@ function getFormValueElement(input) {
 
 document.addEventListener('change', onStaticFileUploadChange);
 
+// The browser gives unreadable number and date text, such as "60-", an empty value, and Blazor sees only that value. Report
+// the difference to NTInputBase in window capture, so Blazor handles it before the edit, blur, or submit it belongs to.
+const reportedBadInputs = new WeakSet();
+
+function reportBadInput(input) {
+    const badInput = input.validity?.badInput === true;
+    if (badInput) {
+        reportedBadInputs.add(input);
+    }
+    else if (!reportedBadInputs.delete(input)) {
+        return;
+    }
+
+    input.dispatchEvent(new Event(badInput ? 'ntbadinput' : 'ntreadableinput', { bubbles: true }));
+}
+
+function onBadInputCheck(event) {
+    // A half-typed date in an empty field raises no input event, and Enter submits without a blur, so check on submit too.
+    const inputs = event.type === 'submit' ? event.target.elements ?? [] : [event.target];
+    for (const input of inputs) {
+        if (input instanceof HTMLInputElement && input.classList.contains('nt-input-control')) {
+            reportBadInput(input);
+        }
+    }
+}
+
+for (const eventName of ['input', 'blur', 'submit']) {
+    window.addEventListener(eventName, onBadInputCheck, true);
+}
+
+// Browsers do not submit unreadable text, but Blazor's .NET 11 validator for static forms sets novalidate to replace that
+// check and then ignores such text. Run the browser's check for it, in window capture to act before that validator.
+function onStaticFormSubmit(event) {
+    const form = event.target;
+    if (event.submitter?.formNoValidate || !form.querySelector('blazor-client-validation-data')) {
+        return;
+    }
+
+    // A control without a name does not post, and one that is disabled cannot be corrected.
+    const input = Array.from(form.elements).find(element => element.classList.contains('nt-input-control') && element.name && element.willValidate && element.validity.badInput);
+    if (input instanceof HTMLInputElement) {
+        event.preventDefault();
+        event.stopPropagation();
+        // Blazor's message for the empty value, such as "required", would hide the browser's message.
+        input.setCustomValidity('');
+        input.reportValidity();
+    }
+}
+
+window.addEventListener('submit', onStaticFormSubmit, true);
+
 function startBlazorComponents(blazor) {
     setupPageScriptElement();
     setupEnhancedNavigation(blazor);
