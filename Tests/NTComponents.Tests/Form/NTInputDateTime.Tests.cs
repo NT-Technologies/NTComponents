@@ -197,6 +197,35 @@ public class NTInputDateTime_Tests : BunitContext {
         valueAtFieldNotification.Should().Be(new DateOnly(2, 1, 1));
     }
 
+    // WebAssembly resumes callbacks for quick edits in reverse order when their delays expire together.
+    [Fact]
+    public async Task Overlapping_Value_Callbacks_Finishing_In_Reverse_Keep_The_Last_Typed_Date() {
+        DateOnly? value = new DateOnly(2026, 6, 20);
+        var received = new List<DateOnly?>();
+        var callbacks = new List<TaskCompletionSource>();
+        var cut = Render<NTInputDateTime<DateOnly?>>(parameters => parameters
+            .Add(p => p.Value, value)
+            .Add(p => p.ValueChanged, EventCallback.Factory.Create<DateOnly?>(this, newValue => {
+                value = newValue;
+                received.Add(newValue);
+                callbacks.Add(new TaskCompletionSource());
+                return callbacks[^1].Task;
+            }))
+            .Add(p => p.ValueExpression, () => value));
+
+        cut.Find("input").Focus();
+        var firstChange = cut.Find("input").ChangeAsync(new ChangeEventArgs { Value = "2026-01-20" });
+        var lastChange = cut.Find("input").ChangeAsync(new ChangeEventArgs { Value = "2027-11-05" });
+        await cut.InvokeAsync(callbacks[1].SetResult);
+        await cut.InvokeAsync(callbacks[0].SetResult);
+        await Task.WhenAll(firstChange, lastChange);
+        cut.Find("input").Blur();
+
+        received.Should().Equal(new DateOnly(2026, 1, 20), new DateOnly(2027, 11, 5));
+        value.Should().Be(new DateOnly(2027, 11, 5));
+        cut.Find("input").GetAttribute("value").Should().Be("2027-11-05");
+    }
+
     // Behavior source: NTInputDateTime's public generic contract supports DateTime, DateTimeOffset, DateOnly, and TimeOnly values, including their non-nullable forms.
     [Fact]
     public void NonNullable_Supported_Types_Parse_Their_Native_Values() {

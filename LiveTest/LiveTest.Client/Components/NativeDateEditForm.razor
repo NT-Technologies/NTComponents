@@ -6,9 +6,11 @@
 <NTForm Model="@_model" FormName="@($"{ModeKey}-date-edit-form")">
     <DataAnnotationsValidator />
     <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="_model.Date" ElementId="@($"{ModeKey}-date-edit")" Label="Existing date" />
+    <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="_model.AsyncDate" @bind-Value:after="SaveAsync" ElementId="@($"{ModeKey}-date-edit-async")" Label="Existing date saved asynchronously" />
 </NTForm>
 
 <p data-testid="@($"{ModeKey}-date-edit-bound")">Bound date: @(_model.Date?.ToString("yyyy-MM-dd") ?? "empty")</p>
+<p data-testid="@($"{ModeKey}-date-edit-async-bound")">Asynchronously saved date: @(_model.AsyncDate?.ToString("yyyy-MM-dd") ?? "empty")</p>
 
 @code {
     [Parameter, EditorRequired]
@@ -16,8 +18,13 @@
 
     private readonly DateEditModel _model = new();
 
+    private static Task SaveAsync() => Task.Delay(5);
+
     private sealed class DateEditModel {
         [Required]
         public DateOnly? Date { get; set; } = new(2026, 6, 20);
+
+        [Required]
+        public DateOnly? AsyncDate { get; set; } = new(2026, 6, 20);
     }
 }

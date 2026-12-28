@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Components;
+using System.Globalization;
+
 using NTComponents.Scheduler;
 using NTComponents.Scheduler.Events;
 
@@ -93,6 +96,38 @@ public class NTScheduler_Tests : BunitContext {
 
         changedDate.Should().Be(new DateTimeOffset(2024, 7, 3, 0, 0, 0, TimeSpan.Zero));
         cut.FindComponent<NTInputDateTime<DateOnly>>().Instance.Value.Should().Be(new DateOnly(2024, 7, 1));
+    }
+
+    // Week view gives the picker the first day of the week, so its value differs from the picked date while DateChanged is pending.
+    [Theory]
+    [InlineData("2024-07-03")]
+    [InlineData("2024-07-03", "2024-07-17")]
+    public async Task Toolbar_Week_Picker_Reports_Each_Date_Once_When_DateChanged_Is_Asynchronous(params string[] pickedDates) {
+        var changedDates = new List<DateTimeOffset>();
+        var callbacks = new List<TaskCompletionSource>();
+        var cut = Render<NTScheduler<NTEvent>>(parameters => parameters
+            .Add(p => p.Events, new List<NTEvent>())
+            .Add(p => p.Date, new DateTimeOffset(2024, 6, 15, 12, 0, 0, TimeSpan.Zero))
+            .Add(p => p.DateChanged, value => {
+                changedDates.Add(value);
+                callbacks.Add(new TaskCompletionSource());
+                return callbacks[^1].Task;
+            })
+            .Add(p => p.StartViewOn, DayOfWeek.Monday)
+            .Add(p => p.TimeZone, TimeZoneInfo.Utc)
+            .Add(p => p.View, NTSchedulerView.Week));
+
+        var changes = pickedDates.Select(date => cut.Find("input").ChangeAsync(new ChangeEventArgs { Value = date })).ToArray();
+        foreach (var callback in callbacks.AsEnumerable().Reverse().ToArray()) {
+            await cut.InvokeAsync(callback.SetResult);
+        }
+        await Task.WhenAll(changes);
+
+        var expectedDates = pickedDates.Select(date => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToArray();
+        changedDates.Select(date => DateOnly.FromDateTime(date.DateTime)).Should().Equal(expectedDates);
+        var expectedWeekStart = expectedDates[^1].AddDays(-2);
+        cut.FindComponent<NTInputDateTime<DateOnly>>().Instance.Value.Should().Be(expectedWeekStart);
+        cut.Find("input").GetAttribute("value").Should().Be(expectedWeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
     [Fact]
