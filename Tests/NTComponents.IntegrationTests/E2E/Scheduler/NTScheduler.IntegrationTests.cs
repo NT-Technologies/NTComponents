@@ -69,18 +69,11 @@ public class NTScheduler_IntegrationTests : IAsyncLifetime {
         await Expect(scheduler).ToHaveAttributeAsync("data-nt-scheduler", "true");
         await scheduler.Locator(".view-switcher").GetByText("Week", new() { Exact = true }).ClickAsync();
         // Wide days let even the last day of the week scroll behind the hour labels, whatever today is.
-        await scheduler.EvaluateAsync("element => { element.style.blockSize = '560px'; element.style.setProperty('--nt-scheduler-day-min-width', '500px'); element.scrollIntoView(); }");
+        await scheduler.EvaluateAsync("element => { element.style.blockSize = '560px'; element.style.setProperty('--nt-scheduler-day-min-width', '1000px'); element.scrollIntoView(); }");
 
-        // The arrow key makes the browser draw the focus ring, on the slot at the same hour as the event.
-        var timedEvent = scheduler.Locator(".event-timed").First;
-        await timedEvent.EvaluateAsync(
-            """
-            event => {
-                const day = event.closest('.timed-day');
-                const hour = Math.floor(parseFloat(event.style.getPropertyValue('--event-start-minute')) / 60);
-                day.querySelectorAll('.time-slot')[hour - 1].focus();
-            }
-            """);
+        // This event is always today at 9 AM. The arrow key makes the browser draw the focus ring, on the slot at that hour.
+        var timedEvent = scheduler.Locator(".event-timed").Filter(new() { HasText = "Design review" });
+        await timedEvent.EvaluateAsync("event => event.closest('.timed-day').querySelectorAll('.time-slot')[8].focus()");
         await page.Keyboard.PressAsync("ArrowDown");
         await Expect(scheduler.Locator(".time-slot:focus-visible")).ToHaveCountAsync(1);
 
