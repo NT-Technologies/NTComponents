@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace NTComponents.Tests.Pagination;
 
@@ -71,6 +72,39 @@ public class NTPagination_Tests : BunitContext {
         cut.FindAll(".nt-pagination-page-size a").Select(a => a.GetAttribute("href")).Should().Equal("/items?size=10", "/items?size=25");
         cut.Find(".nt-pagination-page-size a[aria-current='true']").TextContent.Should().Be("10");
         cut.Find("a[aria-label='Next page']").HasAttribute("data-enhance-nav").Should().BeFalse();
+    }
+
+    [Fact]
+    public void StaticRendering_ShowsThePageSizeAsTextWithoutABuilder() {
+        var cut = RenderPagination(p => p.Add(x => x.PageSizeOptions, new[] { 10, 25 }), interactive: false);
+
+        cut.FindAll(".nt-pagination-page-size span").Select(span => span.TextContent).Should().Equal("Rows per page", "10");
+        cut.FindAll(".nt-pagination-page-size select").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WhileConnecting_ThePageSizeSelectIsInertInsteadOfDisabled() {
+        var cut = RenderPagination(p => p.SetAssignedRenderMode(RenderMode.InteractiveServer).Add(x => x.PageSizeOptions, new[] { 10, 25 }), interactive: false);
+
+        var select = cut.Find(".nt-pagination-page-size select");
+        select.HasAttribute("inert").Should().BeTrue();
+        select.HasAttribute("disabled").Should().BeFalse();
+        cut.FindAll("a.pagination-btn").Should().NotBeEmpty().And.OnlyContain(a => a.HasAttribute("href") && !a.HasAttribute("inert"));
+        cut.Find("select[aria-label='Go to page']").HasAttribute("inert").Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhileConnecting_PageSizeLinksWorkWhenABuilderIsGiven() {
+        var cut = RenderPagination(p => p.SetAssignedRenderMode(RenderMode.InteractiveServer).Add(x => x.PageSizeOptions, new[] { 10, 25 }).Add(x => x.PageSizeHref, size => $"/items?size={size}"), interactive: false);
+
+        cut.FindAll(".nt-pagination-page-size a").Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void OnceConnected_ThePageSizeSelectIsNotInert() {
+        var cut = RenderPagination(p => p.Add(x => x.PageSizeOptions, new[] { 10, 25 }));
+
+        cut.Find(".nt-pagination-page-size select").HasAttribute("inert").Should().BeFalse();
     }
 
     [Fact]

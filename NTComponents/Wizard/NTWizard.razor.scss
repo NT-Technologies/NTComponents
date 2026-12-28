@@ -266,6 +266,7 @@ $wizard-medium-screen-up-plus: measurements.$medium-screen-up + 1px;
     .nt-wizard-steps {
         @include contain-inline;
 
+        cursor: default;
         display: flex;
         flex-direction: column;
         grid-area: steps;
@@ -278,7 +279,6 @@ $wizard-medium-screen-up-plus: measurements.$medium-screen-up + 1px;
             @include contain-inline;
 
             color: colors.$nt-color-outline;
-            cursor: default;
             display: flex;
             flex-direction: column;
             gap: $wizard-step-gap-size;
@@ -294,7 +294,7 @@ $wizard-medium-screen-up-plus: measurements.$medium-screen-up + 1px;
                 background: none;
                 border: 0;
                 color: inherit;
-                cursor: default;
+                cursor: inherit;
                 display: block;
                 font: inherit;
                 margin: 0;
@@ -400,15 +400,16 @@ $wizard-medium-screen-up-plus: measurements.$medium-screen-up + 1px;
                 }
             }
 
+            // Before Blazor connects, the step names are plain text instead of buttons.
             &:not(.available-step),
             &.disabled-step {
-                .nt-wizard-step-button {
+                button.nt-wizard-step-button {
                     cursor: not-allowed;
                 }
             }
 
             &.available-step:not(.current-step) {
-                .nt-wizard-step-button {
+                button.nt-wizard-step-button {
                     cursor: pointer;
                 }
             }
@@ -474,6 +475,10 @@ $wizard-medium-screen-up-plus: measurements.$medium-screen-up + 1px;
         .nt-wizard-current-step {
             flex-grow: 1;
         }
+    }
+
+    &[data-nt-connecting] :is(.nt-wizard-steps, .nt-wizard-buttons) {
+        cursor: progress;
     }
 
     .nt-wizard-form {

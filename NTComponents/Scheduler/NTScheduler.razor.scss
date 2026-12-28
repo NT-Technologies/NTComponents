@@ -28,6 +28,10 @@
     font-family: Roboto, Arial, sans-serif;
     container-type: inline-size;
 
+    &[data-nt-connecting] {
+        cursor: progress;
+    }
+
     ::deep {
         .toolbar {
             position: sticky;
@@ -54,6 +58,12 @@
 
             .view-switcher {
                 justify-self: end;
+            }
+
+            .view-title {
+                grid-column: 1 / -1;
+                padding: 8px;
+                @include typescale.nt-title-medium;
             }
         }
 
@@ -142,7 +152,8 @@
             color: colors.$nt-color-on-surface;
             text-align: start;
 
-            &:hover {
+            // Only slots that can be clicked have a role.
+            &:where([role]):hover {
                 background: colors.$nt-color-surface-container-low;
             }
 
@@ -171,9 +182,12 @@
 
         .more-events {
             grid-row: 1;
+            display: inline-flex;
+            align-items: center;
             align-self: center;
             justify-self: end;
             z-index: 6;
+            box-sizing: border-box;
             min-block-size: 28px;
             margin-inline-end: 4px;
             padding: 0 8px;
@@ -181,7 +195,6 @@
             border-radius: corner-radius.$nt-corner-radius-small;
             background: transparent;
             color: colors.$nt-color-primary;
-            cursor: pointer;
             font-family: inherit;
             font-size: typescale.$nt-typescale-label-medium-font-size;
             font-weight: typescale.$nt-typescale-label-medium-font-weight;
@@ -189,8 +202,12 @@
             letter-spacing: 0;
             white-space: nowrap;
 
-            &:hover {
-                background: color-mix(in srgb, colors.$nt-color-primary 8%, transparent);
+            &:where(button) {
+                cursor: pointer;
+
+                &:hover {
+                    background: color-mix(in srgb, colors.$nt-color-primary 8%, transparent);
+                }
             }
 
             &:focus-visible {
@@ -300,7 +317,7 @@
             border-inline-end: 1px solid colors.$nt-color-outline-variant;
             background: transparent;
 
-            &:hover {
+            &:where([role]):hover {
                 background: colors.$nt-color-surface-container-low;
             }
         }
@@ -336,7 +353,7 @@
             border-block-end: 1px solid colors.$nt-color-outline-variant;
             background: transparent;
 
-            &:hover {
+            &:where([role]):hover {
                 background: colors.$nt-color-surface-container-low;
             }
 
@@ -362,8 +379,11 @@
             border-radius: 8px;
             background: var(--event-bg, var(--nt-scheduler-event-bg));
             color: var(--event-fg, var(--nt-scheduler-event-fg));
-            cursor: pointer;
             @include elevation.nt-elevation(1, false, elevation.$nt-elevation-shadows);
+
+            &:where([role]) {
+                cursor: pointer;
+            }
 
             &.event-draggable {
                 cursor: grab;

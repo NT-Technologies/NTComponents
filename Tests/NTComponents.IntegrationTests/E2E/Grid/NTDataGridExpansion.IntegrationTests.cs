@@ -14,7 +14,7 @@ public class NTDataGridExpansion_IntegrationTests : IAsyncLifetime {
         var page = _fixture.Page;
         await page.SetViewportSizeAsync(1440, 1050);
         await page.GotoAsync($"{_fixture.ServerAddress}/expandableGrid");
-        await Expect(page.Locator("main > .nt-data-grid").GetByRole(AriaRole.Button, new() { Name = "Expand all", Exact = true })).ToBeEnabledAsync();
+        await Expect(page.Locator("main > .nt-data-grid:not([data-nt-connecting])")).ToBeVisibleAsync(new() { Timeout = 30_000 });
     }
 
     private async Task EnableVirtualizationAsync() {

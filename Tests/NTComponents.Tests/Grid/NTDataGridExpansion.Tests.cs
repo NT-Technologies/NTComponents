@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using System.Linq.Expressions;
 
 namespace NTComponents.Tests.Grid;
@@ -175,11 +176,44 @@ public class NTDataGridExpansion_Tests : BunitContext {
     }
 
     [Fact]
-    public void StaticRendering_CanRenderAllDetails_WithDisabledExpansionControls() {
+    public void StaticRendering_CanRenderAllDetails_WithoutExpansionControls() {
         SetRendererInfo(new RendererInfo("Static", false));
-        var cut = RenderGrid(parameters => parameters.Add(grid => grid.DefaultRowsExpanded, true));
-        cut.FindAll(".nt-data-grid-detail-row").Should().ContainSingle();
-        cut.Find("button[aria-expanded]").HasAttribute("disabled").Should().BeTrue();
+        var cut = RenderGrid(parameters => parameters.Add(grid => grid.DefaultRowsExpanded, true).Add(grid => grid.ShowExpandAllButton, true));
+        cut.Find(".nt-data-grid-detail-row > td").GetAttribute("colspan").Should().Be("1");
+        cut.FindAll("button, .nt-data-grid-expansion-cell, .nt-data-grid-expansion-column, .nt-data-grid-expansion-toolbar").Should().BeEmpty();
+        cut.FindAll("thead")[0].QuerySelectorAll("th").Should().ContainSingle();
+        cut.Find(".nt-data-grid").HasAttribute("data-nt-connecting").Should().BeFalse();
+    }
+
+    [Fact]
+    public void WhileConnecting_ExpansionControlsAreInertAndRowsAreReadOnly() {
+        SetRendererInfo(new RendererInfo("Static", false));
+        var cut = RenderGrid(parameters => parameters
+            .SetAssignedRenderMode(RenderMode.InteractiveServer)
+            .Add(grid => grid.ShowExpandAllButton, true)
+            .Add(grid => grid.OnRowClicked, _ => { }));
+
+        cut.FindAll("button").Should().HaveCount(2).And.OnlyContain(button => button.HasAttribute("inert") && !button.HasAttribute("disabled"));
+        var row = cut.Find("tbody tr");
+        row.HasAttribute("tabindex").Should().BeFalse();
+        row.ClassList.Should().NotContain("nt-data-grid-row-clickable");
+        cut.Find(".nt-data-grid").GetAttribute("data-nt-connecting").Should().Be("true");
+    }
+
+    [Fact]
+    public void WhileConnecting_AGridWithNothingToWaitFor_HasNoMarker() {
+        SetRendererInfo(new RendererInfo("Static", false));
+        var cut = Render<NTDataGrid<Claim>>(parameters => parameters.SetAssignedRenderMode(RenderMode.InteractiveServer).Add(grid => grid.Items, _claims));
+
+        cut.Find(".nt-data-grid").HasAttribute("data-nt-connecting").Should().BeFalse();
+    }
+
+    [Fact]
+    public void OnceConnected_ExpansionControlsAreNotInert() {
+        var cut = RenderGrid();
+
+        cut.Find("button[aria-expanded]").HasAttribute("inert").Should().BeFalse();
+        cut.Find(".nt-data-grid").HasAttribute("data-nt-connecting").Should().BeFalse();
     }
 
     [Fact]

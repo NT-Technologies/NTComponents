@@ -42,7 +42,7 @@ public enum NTDataGridAppearance {
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.ProgressivelyEnhanced,
     CompatibilitySummary = "Renders grid rows in static SSR and enhances sorting, paging, expansion, and virtualization interactively.",
-    CompatibilityDetails = "Static SSR emits the current table rows and query-link sorting or paging. Interactive sorting and paging controls, the page-size select, row expansion, and Virtualize mode require an interactive render mode.")]
+    CompatibilityDetails = "Static SSR emits the current table rows and query-link sorting or paging, without the row expansion buttons. Interactive sorting and paging controls, the page-size select, row expansion, and Virtualize mode require an interactive render mode.")]
 public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] TItem> : IDisposable where TItem : class {
     // Indexed by striped state (none, odd, even) * 2 + clickable, so rendering a row allocates no class string.
     private static readonly string[] _rowClasses = [
@@ -397,7 +397,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
     private bool MeasureVirtualizedRows => VirtualizationMeasureItemSize || RowDetailTemplate is not null;
 
-    private int VisibleColumnCount => Math.Max(_columns.Count + (RowDetailTemplate is not null ? 1 : 0), 1);
+    private int VisibleColumnCount => Math.Max(_columns.Count + (ShowsExpansionControls ? 1 : 0), 1);
 
     private int CurrentPageIndex => Math.Max(0, _currentPageIndex);
 
@@ -407,7 +407,12 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
 
     private int PageCount => Math.Max(1, (int)Math.Ceiling(_totalItemCount / (double)CurrentPageSize));
 
-    private bool HasRowClickCallback => OnRowClicked.HasDelegate;
+    private NTConnectionState ConnectionState => NTComponentBase.GetConnectionState(() => RendererInfo, AssignedRenderMode);
+
+    private bool HasRowClickCallback => OnRowClicked.HasDelegate && ConnectionState == NTConnectionState.Connected;
+
+    // On a static page the buttons could never work, so the grid leaves their column out.
+    private bool ShowsExpansionControls => RowDetailTemplate is not null && ConnectionState != NTConnectionState.Static;
 
     private bool PersistsProviderResult => PersistPrerenderedItems && !Virtualize && ItemsProvider is not null && !string.IsNullOrWhiteSpace(PersistenceKey);
 
@@ -1173,7 +1178,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
         builder.AddAttribute(5, "data-nt-virtualize-index", Virtualize && MeasureVirtualizedRows && hasIndex ? index : (int?)null);
         builder.AddAttribute(6, "aria-rowindex", RowDetailTemplate is null && hasIndex ? (long)index + 2 : (long?)null);
         // The expansion cell and detail row stay Razor templates (NTDataGrid.razor) so they carry the CSS-isolation scope attribute.
-        if (RowDetailTemplate is not null) {
+        if (ShowsExpansionControls) {
             builder.AddContent(7, RenderExpansionCell(item, expanded));
         }
         foreach (var column in _columns) {

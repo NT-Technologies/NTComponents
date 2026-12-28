@@ -46,9 +46,31 @@ public abstract class NTComponentBase : ComponentBase, INTComponentBase {
     public string? ElementTitle { get; set; }
 
     /// <summary>
+    ///     Whether Blazor can handle this component's events. Controls the component draws itself must not look or act usable before then.
+    /// </summary>
+    private protected NTConnectionState ConnectionState => GetConnectionState(() => RendererInfo, AssignedRenderMode);
+
+    /// <summary>
     ///     Custom identifier attribute for the component.
     /// </summary>
     internal const string _ntCustomIdentifierAttribute = "ntid";
+
+    /// <summary>
+    ///     Gets the connection state for components that cannot inherit from <see cref="NTComponentBase" />.
+    /// </summary>
+    internal static NTConnectionState GetConnectionState(Func<RendererInfo> rendererInfo, IComponentRenderMode? assignedRenderMode) {
+        try {
+            if (rendererInfo().IsInteractive) {
+                return NTConnectionState.Connected;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException || ex.GetType().FullName == "Bunit.Rendering.MissingRendererInfoException") {
+            // Consumers' bUnit tests may not set renderer info; they expect working controls.
+            return NTConnectionState.Connected;
+        }
+
+        return assignedRenderMode is null ? NTConnectionState.Static : NTConnectionState.Connecting;
+    }
 
     /// <inheritdoc />
     protected override void OnParametersSet() {

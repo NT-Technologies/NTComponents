@@ -33,6 +33,11 @@ $state-opacity: 8%;
     align-items: center;
     gap: $spacing-md;
     margin-inline-end: auto;
+
+    // An inert select shows its label's cursor while Blazor connects.
+    &:has(> select[inert]) {
+        cursor: progress;
+    }
 }
 
 .nt-pagination-page-size select,

@@ -33,6 +33,10 @@ $fade-stops: transparent, #000 var(--nt-data-grid-fade-start), #000 calc(100% - 
     border: $border;
     border-radius: corners.$nt-corner-radius-small;
     overflow: hidden;
+
+    &[data-nt-connecting] {
+        cursor: progress;
+    }
 }
 
 // While another page or sort loads, the shown rows fade out, then the new rows fade in.
