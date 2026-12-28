@@ -24,9 +24,10 @@ public sealed class NTTemplateColumn<TItem> : NTDataGridColumn<TItem> where TIte
     [Parameter]
     public RenderFragment<TItem>? ChildContent { get; set; }
 
-    internal override string DefaultTitle => string.Empty;
+    internal override string DefaultTitle => SortBy is null ? string.Empty : $"Column {Sequence + 1}";
 
-    internal override string? SortPropertyName => !string.IsNullOrWhiteSpace(Title) ? Title : SortBy?.PropertyName;
+    // An untitled column hashes SortBy so its URL key hides the property name. FNV-1a because string.GetHashCode differs between the prerendering and interactive processes.
+    internal override string? SortPropertyName => !string.IsNullOrWhiteSpace(Title) || SortBy is null ? Title : SortBy.StateSignature.Aggregate(2166136261u, (hash, character) => unchecked((hash ^ character) * 16777619u)).ToString("x8");
 
     internal override SortDirection DefaultSortDirection => SortBy?.DefaultDirection ?? base.DefaultSortDirection;
 

@@ -542,6 +542,65 @@ public class NTDataGrid_Tests : BunitContext {
         cut.WaitForAssertion(() => cut.FindAll(".nt-data-grid-sort-link").Should().BeEmpty());
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    public void Untitled_TemplateColumn_WithSortBy_Uses_Position_As_Title(string? title, bool interactive) {
+        SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+
+        var cut = RenderGrid(UntitledSortColumn(title));
+
+        var sortControl = cut.Find("th .nt-data-grid-sort-link");
+        sortControl.TagName.Should().Be(interactive ? "BUTTON" : "A");
+        sortControl.TextContent.Trim().Should().Be("Column 1");
+    }
+
+    [Fact]
+    public void Untitled_TemplateColumns_Do_Not_Expose_Sort_Property_In_Markup() {
+        SetRendererInfo(new RendererInfo("Static", false));
+
+        var cut = RenderGrid(columns: builder => {
+            UntitledSortColumn(null)(builder);
+            UntitledSortColumn(null, NTGridSort<TestGridItem>.ByAscending(item => item.Created.Month))(builder);
+        });
+
+        cut.FindAll("a.nt-data-grid-sort-link").Select(link => link.GetAttribute("href")!.Split("ntdg-sort=")[1]).Should().Equal("7cbfe3f9%3Aasc", "555081f4%3Aasc");
+        cut.Markup.Should().NotContain("Created");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Untitled_TemplateColumn_Restores_Sort_From_Query_And_Sends_Sort_Property_To_Provider(bool interactive) {
+        SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/?ntdg-sort=7cbfe3f9%3Adesc");
+        IReadOnlyList<NTSortDescriptor>? sorts = null;
+
+        var cut = Render<NTDataGrid<TestGridItem>>(parameters => parameters
+            .Add(grid => grid.ItemsProvider, request => {
+                sorts = request.Sorts;
+                return ValueTask.FromResult(new NTItemsProviderResult<TestGridItem>(_items.ToArray(), _items.Count()));
+            })
+            .Add(grid => grid.ChildContent, UntitledSortColumn(null)));
+
+        cut.WaitForAssertion(() => sorts.Should().Equal(new NTSortDescriptor("Created.Year", SortDirection.Descending)));
+        cut.Find("th").GetAttribute("aria-sort").Should().Be("descending");
+    }
+
+    [Fact]
+    public void Untitled_TemplateColumn_Without_SortBy_Does_Not_Render_Sort_Link() {
+        var cut = RenderGrid(columns: builder => {
+            builder.OpenComponent<NTTemplateColumn<TestGridItem>>(0);
+            builder.AddAttribute(1, nameof(NTTemplateColumn<TestGridItem>.Sortable), true);
+            builder.CloseComponent();
+        });
+
+        cut.Find("th").TextContent.Trim().Should().BeEmpty();
+        cut.FindAll(".nt-data-grid-sort-link").Should().BeEmpty();
+    }
+
     [Fact]
     public void TemplateColumn_WithSortBy_Expands_Provider_Sort_Descriptors() {
         var captured = new List<NTDataGridItemsProviderRequest<TestGridItem>>();
@@ -2107,6 +2166,13 @@ public class NTDataGrid_Tests : BunitContext {
                 .Add(grid => grid.ChildContent, columns ?? DefaultColumns);
             configure?.Invoke(parameters);
         });
+
+    private static RenderFragment UntitledSortColumn(string? title, NTGridSort<TestGridItem>? sortBy = null) => builder => {
+        builder.OpenComponent<NTTemplateColumn<TestGridItem>>(0);
+        builder.AddAttribute(1, nameof(NTTemplateColumn<TestGridItem>.Title), title);
+        builder.AddAttribute(2, nameof(NTTemplateColumn<TestGridItem>.SortBy), sortBy ?? NTGridSort<TestGridItem>.ByAscending(item => item.Created.Year));
+        builder.CloseComponent();
+    };
 
     private static RenderFragment DefaultColumns => builder => {
         builder.OpenComponent<NTPropertyColumn<TestGridItem, string>>(0);
