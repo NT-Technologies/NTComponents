@@ -22,11 +22,17 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
     CompatibilitySummary = "Renders a native numeric input that posts with the form in static SSR.",
-    CompatibilityDetails = "The named native input carries min, max, and step attributes and posts with the form in static SSR. No script is required.")]
+    CompatibilityDetails = "The named native input carries min, max, and step attributes and posts with the form in static SSR. In an interactive render mode the library script reports text that is not a number, such as 60-, so the field shows an error and the form does not submit.")]
 public class NTInputNumeric<TNumber> : NTInputBase<TNumber?> where TNumber : struct, INumber<TNumber> {
 
     /// <inheritdoc />
     protected override InputType InputTypeAttribute => InputType.Number;
+
+    /// <inheritdoc />
+    private protected override string BadInputMessage => string.Format(CultureInfo.InvariantCulture, "The {0} field must be a number.", DisplayName ?? FieldIdentifier.FieldName);
+
+    /// <inheritdoc />
+    protected override string? FormatValueAsString(TNumber? value) => IsBadInputBound ? string.Empty : base.FormatValueAsString(value) ?? string.Empty;
 
     /// <inheritdoc />
     protected override bool TryParseValueFromString(string? value, [MaybeNullWhen(false)] out TNumber? result, [NotNullWhen(false)] out string? validationErrorMessage) {
@@ -43,7 +49,7 @@ public class NTInputNumeric<TNumber> : NTInputBase<TNumber?> where TNumber : str
         }
 
         result = null;
-        validationErrorMessage = string.Format(CultureInfo.InvariantCulture, "The {0} field must be a number.", DisplayName ?? FieldIdentifier.FieldName);
+        validationErrorMessage = BadInputMessage;
         return false;
     }
 }

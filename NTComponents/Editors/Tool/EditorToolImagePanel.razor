@@ -47,28 +47,31 @@
                      Disabled="@Disabled"
                      SubmitValue="false"
                      data-role="image-title" />
-        <NTInputNumeric TNumber="int"
-                        Label="Width"
-                        @bind-Value="_imageWidth"
-                        Appearance="NTFormAppearance.Outlined"
-                        Density="NTFormDensity.Standard"
-                        Placeholder="Auto"
-                        Disabled="@Disabled"
-                        min="1"
-                        step="1"
-                        SubmitValue="false"
-                        data-role="image-width" />
-        <NTInputNumeric TNumber="int"
-                        Label="Height"
-                        @bind-Value="_imageHeight"
-                        Appearance="NTFormAppearance.Outlined"
-                        Density="NTFormDensity.Standard"
-                        Placeholder="Auto"
-                        Disabled="@Disabled"
-                        min="1"
-                        step="1"
-                        SubmitValue="false"
-                        data-role="image-height" />
+        @* Drafts for the tool, so text in them that is not a number must not block the form around the editor. *@
+        <CascadingValue TValue="EditContext" Value="null!">
+            <NTInputNumeric TNumber="int"
+                            Label="Width"
+                            @bind-Value="_imageWidth"
+                            Appearance="NTFormAppearance.Outlined"
+                            Density="NTFormDensity.Standard"
+                            Placeholder="Auto"
+                            Disabled="@Disabled"
+                            min="1"
+                            step="1"
+                            SubmitValue="false"
+                            data-role="image-width" />
+            <NTInputNumeric TNumber="int"
+                            Label="Height"
+                            @bind-Value="_imageHeight"
+                            Appearance="NTFormAppearance.Outlined"
+                            Density="NTFormDensity.Standard"
+                            Placeholder="Auto"
+                            Disabled="@Disabled"
+                            min="1"
+                            step="1"
+                            SubmitValue="false"
+                            data-role="image-height" />
+        </CascadingValue>
     </div>
     <div class="nt-rich-text-editor-inline-tool-actions">
         <NTButton Label="Insert image"

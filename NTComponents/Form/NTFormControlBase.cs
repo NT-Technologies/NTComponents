@@ -201,9 +201,14 @@ public abstract class NTFormControlBaseCore<TValue> : NTValidationInputBase<TVal
                 return null;
             }
 
-            return EditContext.GetValidationMessages(FieldIdentifier).FirstOrDefault();
+            return InputErrorText ?? EditContext.GetValidationMessages(FieldIdentifier).FirstOrDefault();
         }
     }
+
+    /// <summary>
+    ///     Gets a message from the control itself, shown ahead of other validation messages for the field.
+    /// </summary>
+    private protected virtual string? InputErrorText => null;
 
     /// <summary>
     ///     Gets the current non-error supporting text.

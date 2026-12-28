@@ -84,6 +84,9 @@ public partial class NTInputDateTime<DateTimeType> {
     protected override InputType InputTypeAttribute => EnableCustomPicker && !UsesNativeInputFormat() ? InputType.Text : _metadata.Type;
 
     /// <inheritdoc />
+    private protected override string BadInputMessage => $"The {DisplayName ?? FieldIdentifier.FieldName} field must be a valid {_metadata.PickerHeadline.ToLowerInvariant()}.";
+
+    /// <inheritdoc />
     protected override string? FallbackPlaceholder => EnableCustomPicker ? _effectiveFormat : null;
 
     /// <inheritdoc />
@@ -145,6 +148,8 @@ public partial class NTInputDateTime<DateTimeType> {
         _nativeEditingText = _nativeInputFocused ? newValue ?? string.Empty : null;
 
         if (InputTypeAttribute == InputType.Text || string.IsNullOrEmpty(newValue) || !TryConvertValue(newValue, out var parsedValue)) {
+            // The empty text rendered here already matches the control, and an error on submit must show while it has focus.
+            _preserveNativeEditingBuffer = false;
             await base.OnInputAsync(newValue);
             return;
         }
@@ -168,6 +173,11 @@ public partial class NTInputDateTime<DateTimeType> {
         _nativeInputFocused = false;
         _preserveNativeEditingBuffer = false;
         _nativeEditingText = null;
+        if (CurrentValue is not null) {
+            // The parent kept a date, so this render writes it over the half-typed one.
+            ClearBadInput();
+        }
+
         await base.OnBlurAsync(args);
     }
 
