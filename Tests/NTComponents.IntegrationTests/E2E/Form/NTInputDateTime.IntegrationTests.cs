@@ -70,6 +70,23 @@ public class NTInputDateTime_IntegrationTests : IAsyncLifetime {
     [Theory]
     [InlineData("server")]
     [InlineData("wasm")]
+    public async Task Native_Date_Typed_Without_Pauses_Keeps_The_Typed_Date_When_The_Parent_Saves_Asynchronously(string mode) {
+        await OpenDateEditFormAsync(mode);
+        var input = _page!.Locator($"#{mode}-date-edit-async");
+        var bound = _page.GetByTestId($"{mode}-date-edit-async-bound");
+
+        await input.PressSequentiallyAsync("11052027");
+        await input.BlurAsync();
+
+        // Outlast the overlapping saves so a late one cannot restore an earlier date after the assertions.
+        await _page.WaitForTimeoutAsync(500);
+        await Assertions.Expect(bound).ToHaveTextAsync("Asynchronously saved date: 2027-11-05");
+        await Assertions.Expect(input).ToHaveValueAsync("2027-11-05");
+    }
+
+    [Theory]
+    [InlineData("server")]
+    [InlineData("wasm")]
     public async Task Clearing_A_Required_Native_Date_Binds_Null_And_Shows_The_Error_On_Enter(string mode) {
         var input = await OpenDateEditFormAsync(mode);
 

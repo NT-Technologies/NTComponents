@@ -154,8 +154,11 @@ public partial class NTInputDateTime<DateTimeType> {
         // discard the browser's editing buffer. The blur event releases one final render with the settled value.
         _preserveNativeEditingBuffer = _nativeInputFocused;
         Value = parsedValue;
-        await ValueChanged.InvokeAsync(parsedValue);
+
+        // Clear any earlier parse failure before awaiting the parent. Callbacks for quick edits overlap and can resume in
+        // any order, so writing this value after the await could send an older value back to the parent.
         CurrentValueAsString = newValue;
+        await ValueChanged.InvokeAsync(parsedValue);
         EditContext?.NotifyFieldChanged(FieldIdentifier);
         await BindAfterInputAsync();
     }
