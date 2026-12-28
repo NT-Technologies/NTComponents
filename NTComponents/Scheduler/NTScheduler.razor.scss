@@ -11,7 +11,7 @@
     --nt-scheduler-all-day-lane-height: 32px;
     --nt-scheduler-month-day-header-height: 44px;
     --nt-scheduler-month-lane-height: 28px;
-    --nt-scheduler-month-week-height: calc(var(--nt-scheduler-month-day-header-height) + 4 * var(--nt-scheduler-month-lane-height));
+    --nt-scheduler-month-week-height: calc(var(--nt-scheduler-month-day-header-height) + var(--nt-scheduler-month-lane-count) * var(--nt-scheduler-month-lane-height));
     --nt-scheduler-row-height: 56px;
     --nt-scheduler-sticky-header-height: 156px;
 
@@ -74,7 +74,7 @@
 
         .month-week {
             position: relative;
-            grid-template-rows: var(--nt-scheduler-month-day-header-height) repeat(4, var(--nt-scheduler-month-lane-height));
+            grid-template-rows: var(--nt-scheduler-month-day-header-height) repeat(var(--nt-scheduler-month-lane-count), var(--nt-scheduler-month-lane-height));
             block-size: var(--nt-scheduler-month-week-height);
             overflow: hidden;
         }
@@ -123,7 +123,8 @@
         .month-day,
         .all-day-drop-zone,
         .time-slot,
-        .event {
+        .event,
+        .more-events {
             scroll-margin-block-start: var(--nt-scheduler-sticky-header-height);
             scroll-margin-inline-start: var(--nt-scheduler-time-gutter-width);
         }
@@ -165,6 +166,36 @@
                 font-weight: typescale.$nt-typescale-label-large-font-weight;
                 line-height: typescale.$nt-typescale-label-large-line-height;
                 letter-spacing: 0;
+            }
+        }
+
+        .more-events {
+            grid-row: 1;
+            align-self: center;
+            justify-self: end;
+            z-index: 6;
+            min-block-size: 28px;
+            margin-inline-end: 4px;
+            padding: 0 8px;
+            border: 0;
+            border-radius: corner-radius.$nt-corner-radius-small;
+            background: transparent;
+            color: colors.$nt-color-primary;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: typescale.$nt-typescale-label-medium-font-size;
+            font-weight: typescale.$nt-typescale-label-medium-font-weight;
+            line-height: typescale.$nt-typescale-label-medium-line-height;
+            letter-spacing: 0;
+            white-space: nowrap;
+
+            &:hover {
+                background: color-mix(in srgb, colors.$nt-color-primary 8%, transparent);
+            }
+
+            &:focus-visible {
+                outline: 2px solid colors.$nt-color-primary;
+                outline-offset: -2px;
             }
         }
 

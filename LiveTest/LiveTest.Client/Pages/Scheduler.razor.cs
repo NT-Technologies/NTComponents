@@ -41,6 +41,9 @@ public partial class Scheduler {
             new NTEvent { EventStart = today.AddMonths(1).AddDays(-3).AddHours(9), EventEnd = today.AddMonths(1).AddDays(2).AddHours(17), Title = "Month boundary", IsAllDay = true }
         ];
 
+        var busyDay = today.AddDays(7);
+        _tasksList.AddRange(Enumerable.Range(0, 11).Select(i => new NTEvent { EventStart = busyDay.AddHours(8 + i), EventEnd = busyDay.AddHours(9 + i), Title = $"Appointment {i + 1}" }));
+
         for (var i = 0; i < _tasksList.Count; i++) {
             var color = _eventColorOptions[i % _eventColorOptions.Length];
             _tasksList[i].BackgroundColorCss = color.Background;

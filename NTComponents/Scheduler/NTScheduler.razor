@@ -52,6 +52,11 @@
             </NTButtonGroup>
         </header>
     }
+    else if (_monthDateBeforeDay is { } monthDate && View == NTSchedulerView.Day) {
+        <header class="toolbar">
+            <NTButton Label="Back to month" LeadingIcon="MaterialIcon.ArrowBack" Variant="NTButtonVariant.Text" OnClickCallback="@(_ => ReturnToMonthAsync(monthDate))" />
+        </header>
+    }
 
     @switch (View) {
         case NTSchedulerView.Month:
