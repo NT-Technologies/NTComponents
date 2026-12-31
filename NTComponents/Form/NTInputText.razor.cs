@@ -71,23 +71,20 @@ public partial class NTInputText {
     protected override string? FormatValueAsString(string? value) => ShouldApplyPhoneMask ? ApplyPhoneMask(value, PhoneMask) : value;
 
     /// <inheritdoc />
-    protected override string? FormatFormPostValue() => ShouldApplyPhoneMask ? NormalizePhoneValue(CurrentValue, PhoneMask) : base.FormatFormPostValue();
-
-    /// <inheritdoc />
-    protected override async Task OnInputAsync(string? newValue) => await base.OnInputAsync(ShouldApplyPhoneMask ? NormalizePhoneValue(newValue, PhoneMask) : newValue);
+    protected override string? FormatFormPostValue() => ShouldApplyPhoneMask ? NormalizePhoneValue(CurrentValue, PhoneMask, isShownText: false) : base.FormatFormPostValue();
 
     /// <inheritdoc />
     protected override bool UsesSeparateFormPostValue => ShouldApplyPhoneMask;
 
     /// <inheritdoc />
     protected override bool TryParseValueFromString(string? value, [MaybeNullWhen(false)] out string? result, [NotNullWhen(false)] out string? validationErrorMessage) {
-        result = ShouldApplyPhoneMask ? NormalizePhoneValue(value, PhoneMask) : value;
+        result = ShouldApplyPhoneMask ? NormalizePhoneValue(value, PhoneMask, isShownText: true) : value;
         validationErrorMessage = null;
         return true;
     }
 
     private static string? ApplyPhoneMask(string? value, string mask) {
-        if (!TryGetMaskDigits(value, mask, out var digits)) {
+        if (!TryGetMaskDigits(value, mask, isShownText: false, out var digits)) {
             return value;
         }
 
@@ -122,19 +119,56 @@ public partial class NTInputText {
     ///     Gets the digits of <paramref name="value" />, truncated to the number of digit slots in <paramref name="mask" />.
     /// </summary>
     /// <returns><see langword="false" /> when the value is empty or the mask has no digit slots.</returns>
-    private static bool TryGetMaskDigits([NotNullWhen(true)] string? value, string mask, out string digits) {
+    private static bool TryGetMaskDigits([NotNullWhen(true)] string? value, string mask, bool isShownText, out string digits) {
         if (string.IsNullOrEmpty(value) || string.IsNullOrWhiteSpace(mask) || !mask.Contains('#', StringComparison.Ordinal)) {
             digits = string.Empty;
             return false;
         }
 
-        digits = new string(value.Where(char.IsDigit).ToArray());
         var maximumDigits = mask.AsSpan().Count('#');
+        digits = GetTypedDigits(value, mask, maximumDigits, isShownText);
         if (digits.Length > maximumDigits) {
             digits = digits[..maximumDigits];
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///     Gets the digits of <paramref name="value" /> without those the mask writes itself, such as the 1 of <c>+1 (###) ###-####</c>.
+    /// </summary>
+    /// <remarks>
+    ///     Text from the control already has the mask, while a stored number may not. Keep in step with
+    ///     <c>getTypedPhoneDigits</c> in the library script, which only sees text from the control.
+    /// </remarks>
+    private static string GetTypedDigits(string value, string mask, int maximumDigits, bool isShownText) {
+        var fixedParts = mask.Split('#');
+        var removedCountryCode = false;
+        var searchIndex = 0;
+        for (var part = 0; part < fixedParts.Length; part++) {
+            var fixedPart = fixedParts[part];
+            // Digits alone look the same as typed ones, so they are only recognized at the start of text that has the mask.
+            if (!fixedPart.Any(char.IsDigit) || (fixedPart.All(char.IsDigit) && (part > 0 || !isShownText))) {
+                continue;
+            }
+
+            // One of the part's own characters can be missing. What is left counts while it holds a digit and two
+            // other characters: less, such as the -5 of -5-, looks like a typed number.
+            var isFirst = part == 0;
+            var shortened = fixedPart.Select((_, index) => fixedPart.Remove(index, 1)).Where(text => text.Any(char.IsDigit) && text.Count(character => !char.IsDigit(character)) >= 2);
+            var shown = shortened.Prepend(fixedPart).FirstOrDefault(text => isFirst ? value.StartsWith(text, StringComparison.Ordinal) : value.IndexOf(text, searchIndex, StringComparison.Ordinal) >= 0);
+            if (shown is not null) {
+                searchIndex = value.IndexOf(shown, searchIndex, StringComparison.Ordinal);
+                value = value.Remove(searchIndex, shown.Length);
+                removedCountryCode |= isFirst;
+            }
+        }
+
+        var digits = string.Concat(value.Where(char.IsDigit));
+        var countryCode = string.Concat(fixedParts[0].Where(char.IsDigit));
+        // A pasted or autofilled number can have the country code without the rest of the mask, such as +15551234567.
+        var hasCountryCode = !removedCountryCode && digits.StartsWith(countryCode, StringComparison.Ordinal) && (digits.Length > maximumDigits || (value.TrimStart().StartsWith('+') && fixedParts[0].Contains('+')));
+        return hasCountryCode ? digits[countryCode.Length..] : digits;
     }
 
     private static int GetPhoneCountryCodeDigitCount(string mask) {
@@ -155,8 +189,8 @@ public partial class NTInputText {
         return digitCount;
     }
 
-    private static string? NormalizePhoneValue(string? value, string mask) {
-        if (!TryGetMaskDigits(value, mask, out var digits)) {
+    private static string? NormalizePhoneValue(string? value, string mask, bool isShownText) {
+        if (!TryGetMaskDigits(value, mask, isShownText, out var digits)) {
             return value;
         }
 

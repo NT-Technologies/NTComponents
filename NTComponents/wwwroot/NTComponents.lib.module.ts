@@ -769,13 +769,43 @@ function getPhoneCountryCodeDigitCount(mask) {
     return digitCount;
 }
 
+// Gets the digits of the text without those the mask writes itself, such as the 1 of +1 (###) ###-####.
+// Keep in step with GetTypedDigits in NTInputText.razor.cs.
+function getTypedPhoneDigits(value, mask) {
+    const maximumDigits = countPhoneMaskDigits(mask);
+    const fixedParts = mask.split('#');
+    let removedCountryCode = false;
+    let searchIndex = 0;
+    fixedParts.forEach((fixedPart, part) => {
+        // Digits alone look the same as typed ones, so they are only recognized at the start of the text.
+        if (!/\d/.test(fixedPart) || (part > 0 && !/\D/.test(fixedPart))) {
+            return;
+        }
+
+        // Backspace can have removed one of the part's own characters. What is left counts while it holds a digit
+        // and two other characters: less, such as the -5 of -5-, looks like a typed number.
+        const shortened = [...fixedPart].map((_, index) => fixedPart.slice(0, index) + fixedPart.slice(index + 1)).filter(text => /\d/.test(text) && text.replace(/\d/g, '').length >= 2);
+        const shown = [fixedPart, ...shortened].find(text => part === 0 ? value.startsWith(text) : value.includes(text, searchIndex));
+        if (shown) {
+            searchIndex = value.indexOf(shown, searchIndex);
+            value = value.slice(0, searchIndex) + value.slice(searchIndex + shown.length);
+            removedCountryCode ||= part === 0;
+        }
+    });
+
+    const digits = value.replace(/\D/g, '');
+    const countryCode = fixedParts[0].replace(/\D/g, '');
+    // A pasted or autofilled number can have the country code without the rest of the mask, such as +15551234567.
+    const hasCountryCode = !removedCountryCode && digits.startsWith(countryCode) && (digits.length > maximumDigits || (value.trimStart().startsWith('+') && fixedParts[0].includes('+')));
+    return (hasCountryCode ? digits.slice(countryCode.length) : digits).slice(0, maximumDigits);
+}
+
 export function formatPhoneValue(value, mask = '(###) ###-####') {
     if (!value || !mask || !mask.includes('#')) {
         return value || '';
     }
 
-    const maximumDigits = countPhoneMaskDigits(mask);
-    const digits = value.replace(/\D/g, '').substring(0, maximumDigits);
+    const digits = getTypedPhoneDigits(value, mask);
     if (!digits) {
         return '';
     }
@@ -808,8 +838,7 @@ export function normalizePhoneValue(value, mask = '(###) ###-####') {
         return value || '';
     }
 
-    const maximumDigits = countPhoneMaskDigits(mask);
-    const digits = value.replace(/\D/g, '').substring(0, maximumDigits);
+    const digits = getTypedPhoneDigits(value, mask);
     if (!digits) {
         return '';
     }

@@ -17,6 +17,8 @@
 * **editor:** embedded iframes are sandboxed (`allow-scripts allow-same-origin allow-popups allow-presentation`), and iframes whose source is the page's own origin are refused. Existing content with a same-origin iframe loses that iframe when it is loaded into the editor
 * **form:** NTInputCurrency posts negative amounts as negative in cultures that write U+2212 for the minus sign, such as Swedish and Norwegian, and for `(5.00)` and `5.00-`. Symbols that hold a decimal point, such as `kr.`, no longer cut the amount
 * **form:** NTInputCurrency no longer posts part of a text that is not one amount: `1e3` posted 13, `1/2` posted 12 and `$5 $6` posted 56. The server now refuses it, as it does another currency's symbol
+* **form:** NTInputText phone masks no longer count the mask's own digits, such as the 1 of `+1 (###) ###-####`, as typed
+* **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
 
 
 ### Features
