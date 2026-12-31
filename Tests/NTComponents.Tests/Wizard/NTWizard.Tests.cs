@@ -800,6 +800,166 @@ public class NTWizard_Tests : BunitContext {
         cut.Find("div.nt-wizard-content").TextContent.Should().Contain("Only content");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task StepShownAgain_ReturnsToItsPlaceAndKeepsTheCurrentStep(int toggled) {
+        // Arrange
+        string[] all = ["First", "Second", "Third"];
+        var titles = all;
+        RenderFragment steps = builder => AddSteps(builder, titles);
+        titles = [.. all.Where((_, index) => index != toggled)];
+        var cut = Render<NTWizard>(parameters => parameters.Add(wizard => wizard.ChildContent, steps));
+        await FindNextButton(cut).ClickAsync(new MouseEventArgs());
+        var current = cut.Find(".nt-wizard-content").TextContent.Trim();
+
+        // Act
+        titles = all;
+        cut.Render(parameters => parameters.Add(wizard => wizard.ChildContent, steps));
+
+        // Assert
+        cut.FindAll(".nt-wizard-step-label").Select(label => label.TextContent.Trim()).Should().Equal(all);
+        cut.Find(".nt-wizard-content").TextContent.Trim().Should().Be(current);
+    }
+
+    [Fact]
+    public async Task CurrentStepReplacedByAnother_ShowsItsReplacement() {
+        // Arrange
+        string[] titles = ["First", "Person", "Last"];
+        var cut = Render<NTWizard>(parameters => parameters.Add(wizard => wizard.ChildContent, builder => AddSteps(builder, titles)));
+        await FindNextButton(cut).ClickAsync(new MouseEventArgs());
+
+        // Act
+        titles = ["First", "Company", "Last"];
+        cut.Render(parameters => parameters.Add(wizard => wizard.ChildContent, builder => AddSteps(builder, titles)));
+
+        // Assert
+        cut.Find(".nt-wizard-content").TextContent.Trim().Should().Be("Company content");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EarlierStepHiddenOrShown_TellsABoundParentTheNewIndex(bool startsHidden) {
+        // Arrange
+        string[] all = ["First", "Second", "Third"];
+        var titles = startsHidden ? all[1..] : all;
+        var active = 0;
+        var cut = Render<NTWizard>(parameters => parameters
+            .Add(wizard => wizard.ActiveStepIndex, active)
+            .Add(wizard => wizard.ActiveStepIndexChanged, index => active = index)
+            .Add(wizard => wizard.ChildContent, builder => AddSteps(builder, titles)));
+        await FindNextButton(cut).ClickAsync(new MouseEventArgs());
+        var current = cut.Find(".nt-wizard-content").TextContent.Trim();
+
+        // Act
+        titles = startsHidden ? all : all[1..];
+        cut.Render(parameters => parameters.Add(wizard => wizard.ChildContent, builder => AddSteps(builder, titles)));
+
+        // Assert
+        active.Should().Be(startsHidden ? 2 : 0);
+        cut.Find(".nt-wizard-content").TextContent.Trim().Should().Be(current);
+    }
+
+    [Theory]
+    [InlineData(0, "First content")]
+    [InlineData(1, "Second content")]
+    public void StepInsideAnotherComponent_TakesThePlaceItsOrderGives(int activeStepIndex, string expected) {
+        // Act
+        var cut = Render<NTWizard>(parameters => parameters
+            .Add(wizard => wizard.ActiveStepIndex, activeStepIndex)
+            .Add(wizard => wizard.ChildContent, builder => {
+                AddStep(builder, "First", 1);
+                builder.OpenComponent<CascadingValue<string>>(10);
+                builder.AddComponentParameter(11, nameof(CascadingValue<string>.Value), "wrapper");
+                builder.AddComponentParameter(12, nameof(CascadingValue<string>.ChildContent), (RenderFragment)(inner => AddStep(inner, "Second", 2)));
+                builder.CloseComponent();
+                AddStep(builder, "Third", 3);
+            }));
+
+        // Assert
+        cut.FindAll(".nt-wizard-step-label").Select(label => label.TextContent.Trim()).Should().Equal("First", "Second", "Third");
+        cut.Find(".nt-wizard-content").TextContent.Trim().Should().Be(expected);
+    }
+
+    private static void AddSteps(RenderTreeBuilder builder, IEnumerable<string> titles) {
+        foreach (var title in titles) {
+            AddStep(builder, title);
+        }
+    }
+
+    private static void AddStep(RenderTreeBuilder builder, string title, int order = 0) {
+        builder.OpenComponent<NTWizardStep>(0);
+        builder.SetKey(title);
+        builder.AddComponentParameter(1, nameof(NTWizardStep.Title), title);
+        builder.AddComponentParameter(2, nameof(NTWizardStep.Order), order);
+        builder.AddComponentParameter(3, nameof(NTWizardStep.ChildContent), (RenderFragment)(content => content.AddContent(0, $"{title} content")));
+        builder.CloseComponent();
+    }
+
+    [Fact]
+    public void StepsThatLoadDataFirst_KeepTheirOrder() {
+        // Act
+        var cut = Render<NTWizard>(parameters => parameters.Add(wizard => wizard.ChildContent, builder => {
+            foreach (var title in new[] { "First", "Second", "Third" }) {
+                builder.OpenComponent<LoadingStep>(0);
+                builder.SetKey(title);
+                builder.AddComponentParameter(1, nameof(NTWizardStep.Title), title);
+                builder.CloseComponent();
+            }
+        }));
+
+        // Assert
+        cut.FindAll(".nt-wizard-step-label").Select(label => label.TextContent.Trim()).Should().Equal("First", "Second", "Third");
+    }
+
+    private sealed class LoadingStep : NTWizardStep {
+        protected override Task OnInitializedAsync() => new TaskCompletionSource().Task;
+    }
+
+    // Blazor does not revisit a component whose parameters are all unchanged text, so these steps say nothing when the wizard renders again.
+    [Fact]
+    public void StepShownAfterStepsWithOnlyATitle_ComesLast() {
+        // Arrange
+        var isShown = false;
+        RenderFragment steps = builder => {
+            foreach (var title in new[] { "First", "Second" }) {
+                builder.OpenComponent<NTWizardStep>(0);
+                builder.SetKey(title);
+                builder.AddComponentParameter(1, nameof(NTWizardStep.Title), title);
+                builder.CloseComponent();
+            }
+
+            if (isShown) {
+                AddStep(builder, "Third");
+            }
+        };
+        var cut = Render<NTWizard>(parameters => parameters.Add(wizard => wizard.ChildContent, steps));
+
+        // Act
+        isShown = true;
+        cut.Render(parameters => parameters.Add(wizard => wizard.ChildContent, steps));
+
+        // Assert
+        cut.FindAll(".nt-wizard-step-label").Select(label => label.TextContent.Trim()).Should().Equal("First", "Second", "Third");
+    }
+
+    [Fact]
+    public void StepRemovedWhileTheActiveIndexIsPastTheEnd_ShowsTheLastStep() {
+        // Arrange
+        string[] titles = ["First", "Second", "Third"];
+        RenderFragment steps = builder => AddSteps(builder, titles);
+        var cut = Render<NTWizard>(parameters => parameters.Add(wizard => wizard.ActiveStepIndex, 5).Add(wizard => wizard.ChildContent, steps));
+
+        // Act
+        titles = ["First", "Third"];
+        cut.Render(parameters => parameters.Add(wizard => wizard.ChildContent, steps));
+
+        // Assert
+        cut.Find(".nt-wizard-content").TextContent.Trim().Should().Be("Third content");
+    }
+
     private IRenderedComponent<NTWizard> RenderWizardWithThreeSteps(Action<ComponentParameterCollectionBuilder<NTWizard>>? configureWizard = null, bool step1Optional = false, bool step2Disabled = false, Func<Task<bool>>? step1ValidateAsync = null) {
         return Render<NTWizard>(p => {
             configureWizard?.Invoke(p);

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 using NTComponents.CodeDocumentation;
 namespace NTComponents;
@@ -14,10 +15,11 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
     CompatibilitySummary = "Renders native date and time input markup and adds the custom picker with its script.",
-    CompatibilityDetails = "Static SSR emits a named native input with date/time attributes that posts with the form. The custom picker popover comes from the component's page script, which runs without an interactive render mode.")]
+    CompatibilityDetails = "Static SSR emits a named native input with date/time attributes that posts with the form. With the custom picker and a custom Format, a named hidden field posts the date in ISO form instead. The custom picker popover comes from the component's page script, which runs without an interactive render mode.")]
 public partial class NTInputDateTime<DateTimeType> {
 
     private const string JsModulePath = "./_content/NTComponents/Form/NTInputDateTime.razor.js";
+    private static readonly CultureInfo _dayFirstCulture = CreateDayFirstCulture();
     private static readonly Type _underlyingDateTimeType = Nullable.GetUnderlyingType(typeof(DateTimeType)) ?? typeof(DateTimeType);
 
     private IReadOnlyDictionary<string, object?>? _additionalInputAttributes;
@@ -49,8 +51,9 @@ public partial class NTInputDateTime<DateTimeType> {
     ///     Gets or sets a value indicating whether the Material 3 aligned custom picker should be rendered.
     /// </summary>
     /// <remarks>
-    ///     When enabled, the native input still posts and binds the value while the custom picker provides the docked or
-    ///     modal visual interaction. On small screens and down, the picker is presented as a centered modal dialog.
+    ///     When enabled, the native input still binds the value while the custom picker provides the docked or modal visual
+    ///     interaction. The input posts the value too, unless <see cref="Format" /> is a custom one: then a hidden field posts the
+    ///     date in ISO form. On small screens and down, the picker is presented as a centered modal dialog.
     ///     Selections write to the field immediately: date and month pickers close after a pick, date-time and time
     ///     pickers stay open for further edits, and Cancel restores the value the field had when the picker opened.
     /// </remarks>
@@ -85,6 +88,16 @@ public partial class NTInputDateTime<DateTimeType> {
 
     /// <inheritdoc />
     private protected override string BadInputMessage => $"The {DisplayName ?? FieldIdentifier.FieldName} field must be a valid {_metadata.PickerHeadline.ToLowerInvariant()}.";
+
+    /// <inheritdoc />
+    /// <remarks>
+    ///     The server reads a posted date as invariant text, so text in a custom format, such as 05/03/2026 for 5 March, posts
+    ///     through a hidden value that the picker script keeps in sync.
+    /// </remarks>
+    protected override bool UsesSeparateFormPostValue => InputTypeAttribute == InputType.Text;
+
+    /// <inheritdoc />
+    protected override string? FormatFormPostValue() => FormatValue(CurrentValue, _underlyingDateTimeType == typeof(DateTimeOffset) ? $"{_metadata.DefaultFormat}zzz" : _metadata.DefaultFormat);
 
     /// <inheritdoc />
     protected override string? FallbackPlaceholder => EnableCustomPicker ? _effectiveFormat : null;
@@ -123,15 +136,9 @@ public partial class NTInputDateTime<DateTimeType> {
     }
 
     /// <inheritdoc />
-    protected override string? FormatValueAsString(DateTimeType? value) {
-        return _nativeEditingText ?? value switch {
-            DateTime dateTimeValue => BindConverter.FormatValue(dateTimeValue, ValueFormat, CultureInfo.InvariantCulture),
-            DateTimeOffset dateTimeOffsetValue => BindConverter.FormatValue(dateTimeOffsetValue, ValueFormat, CultureInfo.InvariantCulture),
-            DateOnly dateOnlyValue => BindConverter.FormatValue(dateOnlyValue, ValueFormat, CultureInfo.InvariantCulture),
-            TimeOnly timeOnlyValue => BindConverter.FormatValue(timeOnlyValue, ValueFormat, CultureInfo.InvariantCulture),
-            _ => string.Empty
-        };
-    }
+    protected override string? FormatValueAsString(DateTimeType? value) => _nativeEditingText ?? FormatValue(value, ValueFormat);
+
+    private static string FormatValue(DateTimeType? value, string format) => value is IFormattable formattable ? formattable.ToString(format, CultureInfo.InvariantCulture) : string.Empty;
 
     /// <inheritdoc />
     protected override void OnParametersSet() {
@@ -195,39 +202,48 @@ public partial class NTInputDateTime<DateTimeType> {
         return false;
     }
 
-    private static bool TryConvertValue(string? value, out DateTimeType result) {
+    private bool TryConvertValue(string? value, out DateTimeType result) {
+        if (TryConvertExactValue(value, out result)) {
+            return true;
+        }
+
+        // Text that only resembles the format, such as 5/3/2026 for dd/MM/yyyy, still has its day and month in that order.
+        // Weekday names and quoted or escaped text can also hold a d before the month.
+        var dateParts = Regex.Replace(ValueFormat, """d{3,}|'[^']*'|"[^"]*"|\\.""", string.Empty);
+        var dayIndex = dateParts.IndexOf('d', StringComparison.Ordinal);
+        var culture = dayIndex >= 0 && dayIndex < dateParts.IndexOf('M', StringComparison.Ordinal) ? _dayFirstCulture : CultureInfo.InvariantCulture;
         object? parsedValue;
         bool converted;
         if (typeof(DateTimeType) == typeof(DateTime)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out DateTime parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out DateTime parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(DateTime?)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out DateTime? parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out DateTime? parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(DateTimeOffset)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out DateTimeOffset parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out DateTimeOffset parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(DateTimeOffset?)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out DateTimeOffset? parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out DateTimeOffset? parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(DateOnly)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out DateOnly parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out DateOnly parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(DateOnly?)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out DateOnly? parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out DateOnly? parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(TimeOnly)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out TimeOnly parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out TimeOnly parsed);
             parsedValue = parsed;
         }
         else if (typeof(DateTimeType) == typeof(TimeOnly?)) {
-            converted = BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out TimeOnly? parsed);
+            converted = BindConverter.TryConvertTo(value, culture, out TimeOnly? parsed);
             parsedValue = parsed;
         }
         else {
@@ -237,6 +253,25 @@ public partial class NTInputDateTime<DateTimeType> {
 
         result = converted ? (DateTimeType)parsedValue! : default!;
         return converted;
+    }
+
+    private bool TryConvertExactValue(string? value, out DateTimeType result) {
+        var type = _underlyingDateTimeType;
+        var culture = CultureInfo.InvariantCulture;
+        object? parsedValue = type == typeof(DateTime) && DateTime.TryParseExact(value, ValueFormat, culture, DateTimeStyles.None, out var dateTime) ? dateTime
+            : type == typeof(DateTimeOffset) && DateTimeOffset.TryParseExact(value, ValueFormat, culture, DateTimeStyles.None, out var dateTimeOffset) ? dateTimeOffset
+            : type == typeof(DateOnly) && DateOnly.TryParseExact(value, ValueFormat, culture, DateTimeStyles.None, out var date) ? date
+            : type == typeof(TimeOnly) && TimeOnly.TryParseExact(value, ValueFormat, culture, DateTimeStyles.None, out var time) ? time
+            : null;
+
+        result = parsedValue is null ? default! : (DateTimeType)parsedValue;
+        return parsedValue is not null;
+    }
+
+    private static CultureInfo CreateDayFirstCulture() {
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.DateTimeFormat.ShortDatePattern = "dd/MM/yyyy";
+        return CultureInfo.ReadOnly(culture);
     }
 
     private bool IsPickerTriggerDisabled => Disabled ?? Form?.Disabled ?? false;

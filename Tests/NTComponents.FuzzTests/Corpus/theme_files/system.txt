@@ -1,0 +1,4 @@
+.light {
+  --md-sys-color-primary: rgb(1 2 3);
+  --md-sys-color-on-primary: #ffffff;
+}

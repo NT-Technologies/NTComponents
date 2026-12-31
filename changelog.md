@@ -15,10 +15,34 @@
 * **scheduler:** slots and events that cannot be clicked no longer show a hover effect or the hand cursor
 * **wizard:** a prerendered form step whose required fields are filled in no longer shows as invalid until Blazor connects
 * **editor:** embedded iframes are sandboxed (`allow-scripts allow-same-origin allow-popups allow-presentation`), and iframes whose source is the page's own origin are refused. Existing content with a same-origin iframe loses that iframe when it is loaded into the editor
+* **form:** NTInputCurrency posts negative amounts as negative in cultures that write U+2212 for the minus sign, such as Swedish and Norwegian, and for `(5.00)` and `5.00-`. Symbols that hold a decimal point, such as `kr.`, no longer cut the amount
+* **form:** NTInputNumeric writes its value with a decimal point in every culture. In German, 1.5 was read back as 15
+* **form:** NTInputCurrency no longer posts part of a text that is not one amount: `1e3` posted 13, `1/2` posted 12 and `$5 $6` posted 56. The server now refuses it, as it does another currency's symbol
+* **form:** NTInputText phone masks no longer count the mask's own digits, such as the 1 of `+1 (###) ###-####`, as typed
+* **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
+* **form:** resetting a form also resets the hidden values of currency, phone, date and date range fields
+* **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
+* **buttons:** NTButtonGroup tells an unset or cleared number, enum or other value-type key from an item with the default key, such as 0 or false, so a required selection starts on an item and clearing selects nothing
+* **buttons:** NTButtonGroup starts on its default items. A required selection started on the first item instead, and only the first of several defaults was selected
+* **grid:** a page size in the URL counts only when NTDataGrid offers it, and a column counts once in the URL's sort. Any number was accepted before, which could exhaust the server's memory
+* **scheduler:** events that end at midnight fill the rest of the day, and the first and last months of the calendar no longer throw
+* **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
+* **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
+* **analyzers:** "Fix All" for the old color type fixes every use in a file, also inside `nameof`
+* **editor:** long runs of backticks or spaces and deeply nested quotes no longer freeze or fail a paste. Code keeps its tabs, backslashes and leading blank lines, and the HTML source view no longer changes images or code
+* **theming:** a themes root or file name that is no usable path falls back to the default instead of throwing
+* **storage:** text stored with `SetItemAsStringAsync` reads back unchanged. `Changed` is raised once per write, and `OldValue` holds the old text
+* **form:** NTFileUpload lists files that look the same
+* **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
+* **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
+* **form:** an NTSelect number option written as `value="1.5"` stores 1.5 in every culture. In German it stored 15. An option written with a group separator, such as `value="1.234"` for 1234 in German, is now 1.234 too; write `value="@amount"` instead
+* **form:** an NTInputRadio option whose value is null can be chosen. It showed "not valid" before
 
 
 ### Features
 
+* **wizard:** `Order` on a wizard step sets its place, for steps inside another component such as `AuthorizeView`, which otherwise come last
+* **extensions:** `query.Apply(request, maxCount, sortableProperties)` limits the rows a caller can ask for and the properties it can sort on. Use it for public endpoints that take an `NTItemsProviderRequest`; `Apply(request)` still allows any
 * **editor:** `NTComponentsDefaultOptions.RichTextEditorMaxValueBytes` sets the largest streamed NTRichTextEditor value the server accepts (default 50 MB)
 * **form:** on .NET 11, NT inputs in static SSR forms show the framework's client-side validation messages, mark the field `aria-invalid`, and link the message through `aria-describedby` ([#162](https://github.com/NT-Technologies/NTComponents/issues/162)). NTInputDateRange is not client-validated because .NET 11 builds a form's rules before its nested start and end values register, so its form posts and the server shows the messages, as on .NET 10
 
@@ -29,6 +53,12 @@
 * **form:** on .NET 11, component tests that query `input[type=hidden]` for those fields' posted value should query `nt-form-value` instead, and every named NT input renders an empty `.nt-input-error-text` element with the `hidden` attribute for the client messages, so tests that expect no error element should check for `.nt-input-error-text:not([hidden])`
 * **scheduler:** NTScheduler markup changed. Slots and month days are `div` elements instead of `button`, time slots sit in a new wrapper inside `.timed-day`, events are `div role="button"` instead of `article` when `EventClicked` is set, and month view is a `group` instead of a `grid`. Update CSS and tests that select the old elements
 * **scheduler, grid, pagination, wizard:** prerendered and static markup changed. Until Blazor connects, the scheduler's slots and events have no role or tab stop, "+N more" and the wizard's step names are `span` elements, and the grid's expand buttons and the page-size select are `inert` instead of `disabled`. On a page without a render mode, the scheduler toolbar shows only the title, the page size is text, and the wizard's buttons and the grid's expand column are left out. Component tests that set `RendererInfo("Static", false)` see the page without a render mode unless they also call `SetAssignedRenderMode`
+* **form:** an NTInputDateTime with `EnableCustomPicker` and a custom `Format` posts an ISO value, such as `2026-03-05`, through a hidden field, because the server reads a posted date month first. The hidden field has the `name`, so update selectors that look for the visible input by name and handlers that parse the posted text themselves. The value is kept in step by the component's script: without JavaScript, or in a tab left open since before the upgrade, the date the page was rendered with is posted
+* **form:** the values of NTInputRadio options, NTCombobox options and a read-only NTSelect are culture-neutral, and times always have seconds: `09:30` is now `09:30:00`. Update code that compares the posted text
+* **form:** an NTSelect option such as `value="0"` is refused when the enum has no value 0. Use an empty value or a nullable type for a placeholder
+* **grid:** links with a page size the grid does not offer open at its default size
+* **storage:** `SetItemAsStringAsync` stores blank text, `null` and JSON strings such as `"text"` as a JSON string, so scripts that read the browser's storage directly see that form. To store a serialized value and read it back by type, use `SetItemAsync`
+* **buttons:** an NTButtonGroup with number, enum or other value-type keys posts nothing while nothing is selected; it posted 0 before. `SelectedKey` is still 0 then, so use a nullable key type when 0 is also an item
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
 

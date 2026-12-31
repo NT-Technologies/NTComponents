@@ -642,18 +642,25 @@ function limitCurrencyFraction(value, options) {
         return value;
     }
 
-    const decimalIndex = value.indexOf(options.decimalSeparator);
+    let decimalIndex = value.indexOf(options.decimalSeparator);
+    const symbolIndex = value.indexOf(options.symbol);
+    const symbolEnd = symbolIndex + options.symbol.length;
+    if (symbolIndex >= 0 && decimalIndex >= symbolIndex && decimalIndex < symbolEnd) {
+        // The separator belongs to a symbol such as kr.
+        decimalIndex = value.indexOf(options.decimalSeparator, symbolEnd);
+    }
+
     if (decimalIndex < 0) {
         return value;
     }
 
-    if (options.decimalDigits <= 0) {
-        return value.substring(0, decimalIndex);
+    const maximumLength = options.decimalDigits <= 0 ? decimalIndex : decimalIndex + options.decimalSeparator.length + options.decimalDigits;
+    if (value.length <= maximumLength) {
+        return value;
     }
 
-    const fractionalStart = decimalIndex + options.decimalSeparator.length;
-    const maximumLength = fractionalStart + options.decimalDigits;
-    return value.length <= maximumLength ? value : value.substring(0, maximumLength);
+    // A negative amount can end in its sign, as in (5.00) and 5.00-.
+    return value.substring(0, maximumLength) + (/[-\u2212)]$/.exec(value.trimEnd())?.[0] ?? '');
 }
 
 function replaceAllLiteral(value, searchValue, replacementValue) {
@@ -669,22 +676,21 @@ function toCurrencyDecimalValue(value, options) {
         return '';
     }
 
-    let normalized = limitCurrencyFraction(value, options);
-    normalized = replaceAllLiteral(normalized, options.symbol, '');
-    normalized = replaceAllLiteral(normalized, options.currencyCode, '');
-    normalized = normalized.replace(/\s|\u00a0/g, '');
+    // Only what an amount can hold is removed. Anything else stays, so the server rejects 1e3 or $5 $6 instead of storing 13 or 56.
+    let normalized = limitCurrencyFraction(value, options).replace(options.symbol, '').replace(options.currencyCode, '');
+    // Cultures such as he-IL add invisible direction marks. A space or apostrophe can group thousands, as in 1 234 and 1'234.
+    normalized = normalized.replace(/[\u061c\u200e\u200f]/g, '').replace(/[\s'\u2019]+(?=\d{3}(?!\d))/g, '');
+    if (!/\d\s+\d/.test(normalized)) {
+        normalized = normalized.replace(/\s/g, '');
+    }
+
     normalized = replaceAllLiteral(normalized, options.groupSeparator, '');
     if (options.decimalSeparator !== '.') {
         normalized = replaceAllLiteral(normalized, options.decimalSeparator, '.');
     }
 
-    normalized = normalized.replace(/(?!^-)[^0-9.-]/g, '');
-    const decimalIndex = normalized.indexOf('.');
-    if (decimalIndex >= 0) {
-        normalized = `${normalized.substring(0, decimalIndex + 1)}${normalized.substring(decimalIndex + 1).replace(/\./g, '')}`;
-    }
-
-    return normalized;
+    // Cultures such as sv-SE write U+2212 for the minus sign, and (5.00) and 5.00- are negative too.
+    return normalized.replace(/\u2212/g, '-').replace(/^\(([^()-]*)\)$/, '-$1').replace(/^([^()-]+)-$/, '-$1');
 }
 
 function syncCurrencyFormValue(input, options) {
@@ -716,8 +722,12 @@ export function prefixCurrencyInput(input) {
     const selectionEnd = input.selectionEnd;
     let offset = 0;
 
-    if (options.symbol && !input.value.startsWith(options.symbol)) {
-        input.value = `${options.symbol}${input.value}`;
+    // The symbol can already be before the digits, possibly after a sign, as in -$5.00. A culture can also show it after
+    // the amount, as in 5,00 €. Keep in step with FormatEditingValue in NTInputCurrency.cs.
+    const symbolIndex = input.value.indexOf(options.symbol);
+    if (symbolIndex < 0 || /\d/.test(input.value.slice(0, symbolIndex))) {
+        const amount = symbolIndex < 0 ? input.value : (input.value.slice(0, symbolIndex) + input.value.slice(symbolIndex + options.symbol.length)).trimEnd();
+        input.value = `${options.symbol}${amount}`;
         offset += options.symbol.length;
     }
 
@@ -759,13 +769,43 @@ function getPhoneCountryCodeDigitCount(mask) {
     return digitCount;
 }
 
+// Gets the digits of the text without those the mask writes itself, such as the 1 of +1 (###) ###-####.
+// Keep in step with GetTypedDigits in NTInputText.razor.cs.
+function getTypedPhoneDigits(value, mask) {
+    const maximumDigits = countPhoneMaskDigits(mask);
+    const fixedParts = mask.split('#');
+    let removedCountryCode = false;
+    let searchIndex = 0;
+    fixedParts.forEach((fixedPart, part) => {
+        // Digits alone look the same as typed ones, so they are only recognized at the start of the text.
+        if (!/\d/.test(fixedPart) || (part > 0 && !/\D/.test(fixedPart))) {
+            return;
+        }
+
+        // Backspace can have removed one of the part's own characters. What is left counts while it holds a digit
+        // and two other characters: less, such as the -5 of -5-, looks like a typed number.
+        const shortened = [...fixedPart].map((_, index) => fixedPart.slice(0, index) + fixedPart.slice(index + 1)).filter(text => /\d/.test(text) && text.replace(/\d/g, '').length >= 2);
+        const shown = [fixedPart, ...shortened].find(text => part === 0 ? value.startsWith(text) : value.includes(text, searchIndex));
+        if (shown) {
+            searchIndex = value.indexOf(shown, searchIndex);
+            value = value.slice(0, searchIndex) + value.slice(searchIndex + shown.length);
+            removedCountryCode ||= part === 0;
+        }
+    });
+
+    const digits = value.replace(/\D/g, '');
+    const countryCode = fixedParts[0].replace(/\D/g, '');
+    // A pasted or autofilled number can have the country code without the rest of the mask, such as +15551234567.
+    const hasCountryCode = !removedCountryCode && digits.startsWith(countryCode) && (digits.length > maximumDigits || (value.trimStart().startsWith('+') && fixedParts[0].includes('+')));
+    return (hasCountryCode ? digits.slice(countryCode.length) : digits).slice(0, maximumDigits);
+}
+
 export function formatPhoneValue(value, mask = '(###) ###-####') {
     if (!value || !mask || !mask.includes('#')) {
         return value || '';
     }
 
-    const maximumDigits = countPhoneMaskDigits(mask);
-    const digits = value.replace(/\D/g, '').substring(0, maximumDigits);
+    const digits = getTypedPhoneDigits(value, mask);
     if (!digits) {
         return '';
     }
@@ -798,8 +838,7 @@ export function normalizePhoneValue(value, mask = '(###) ###-####') {
         return value || '';
     }
 
-    const maximumDigits = countPhoneMaskDigits(mask);
-    const digits = value.replace(/\D/g, '').substring(0, maximumDigits);
+    const digits = getTypedPhoneDigits(value, mask);
     if (!digits) {
         return '';
     }
@@ -1152,6 +1191,18 @@ function onStaticFormSubmit(event) {
 }
 
 window.addEventListener('submit', onStaticFormSubmit, true);
+
+// Resetting a form puts back the text its fields show, but not the hidden inputs that post their values: a script that sets
+// a hidden input also changes the value the browser resets it to. The rendered value is next to it for that.
+window.addEventListener('reset', event => setTimeout(() => {
+    if (!event.defaultPrevented) {
+        for (const input of Array.from(event.target.elements)) {
+            if (input.type === 'hidden' && input.dataset.ntDefault !== undefined) {
+                input.value = input.dataset.ntDefault;
+            }
+        }
+    }
+}));
 
 function startBlazorComponents(blazor) {
     setupPageScriptElement();

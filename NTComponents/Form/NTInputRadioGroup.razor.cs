@@ -39,6 +39,7 @@ public partial class NTInputRadioGroup<[DynamicallyAccessedMembers(DynamicallyAc
     };
 
     private readonly List<NTInputRadio<TValue>> _registeredRadios = [];
+    private NTInputRadio<TValue>? _chosenRadio;
     private string? _elementStyle;
     private string? _rootClass;
     private string? _rootClassAdditionalClass;
@@ -258,10 +259,12 @@ public partial class NTInputRadioGroup<[DynamicallyAccessedMembers(DynamicallyAc
     }
 
     /// <summary>
-    ///     Selects a child radio value from its native string value.
+    ///     Selects a child radio that the browser reports as chosen with its native string value.
     /// </summary>
-    internal async Task SelectValueFromStringAsync(string? value) {
+    internal async Task SelectRadioAsync(NTInputRadio<TValue> radio, string? value) {
+        _chosenRadio = radio;
         CurrentValueAsString = value;
+        _chosenRadio = null;
         await InvokeAsync(StateHasChanged);
         await BindAfter.InvokeAsync(CurrentValue);
     }
@@ -284,6 +287,13 @@ public partial class NTInputRadioGroup<[DynamicallyAccessedMembers(DynamicallyAc
 
     /// <inheritdoc />
     protected override bool TryParseValueFromString(string? value, [MaybeNullWhen(false)] out TValue result, [NotNullWhen(false)] out string? validationErrorMessage) {
+        // A radio reports the text it wrote for its own value, so there is no need to parse it. Two values can share a text.
+        if (value is not null && _chosenRadio?.ValueAsString == value) {
+            result = _chosenRadio.Value;
+            validationErrorMessage = null;
+            return true;
+        }
+
         try {
             if (typeof(TValue) == typeof(bool)) {
                 if (TryConvertToBool(value, out result)) {

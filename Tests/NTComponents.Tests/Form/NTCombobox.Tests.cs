@@ -316,6 +316,22 @@ public class NTCombobox_Tests : BunitContext {
         cut.Find(".nt-input").GetAttribute("class").Should().Contain("nt-combobox-menu-items-condensed");
     }
 
+    [Fact]
+    public async Task TimeOptionsThatDifferInSeconds_StoreTheChosenOne() {
+        // Arrange
+        IReadOnlyList<TimeOnly> times = [];
+        var cut = Render<NTCombobox<TimeOnly>>(parameters => parameters
+            .Bind(combobox => combobox.Value, times, value => times = value!)
+            .Add(combobox => combobox.Items, [new(new TimeOnly(9, 0), "Nine"), new(new TimeOnly(9, 0, 30), "Half a minute past nine")]));
+        var second = cut.FindAll("[data-nt-combobox-option]")[1].GetAttribute("data-nt-combobox-value")!;
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.NotifyComboboxSelectionChanged([second]));
+
+        // Assert
+        times.Should().Equal(new TimeOnly(9, 0, 30));
+    }
+
     private IRenderedComponent<NTCombobox<string>> RenderCombobox(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTCombobox<string>>>? configure = null) {
         model ??= new TestModel();
         return Render<NTCombobox<string>>(parameters => {

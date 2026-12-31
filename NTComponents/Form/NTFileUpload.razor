@@ -128,7 +128,7 @@
     @if (_items.Count > 0) {
         <div class="nt-file-upload-list">
             @foreach (var item in _items) {
-                <NTFileUploadItem @key="item.Id"
+                <NTFileUploadItem @key="item"
                                   BrowserFile="@item.BrowserFile"
                                   HasError="@item.HasError"
                                   IsIndeterminate="@item.IsIndeterminate"

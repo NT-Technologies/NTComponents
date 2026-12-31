@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Reflection;
 using System.Diagnostics;
@@ -8,7 +9,7 @@ using NTComponents.MCP.Contracts;
 
 namespace NTComponents.MCP.Catalog;
 
-public sealed class NTComponentsCatalog {
+public sealed partial class NTComponentsCatalog {
     private const string DocumentationBaseUrl = "https://ntcomponents.nttechnologies.dev";
     private const int MaximumInlineEnumValues = 20;
     private static readonly HashSet<string> ComponentInfrastructureMethodNames = [
@@ -30,6 +31,7 @@ public sealed class NTComponentsCatalog {
     private readonly IReadOnlyList<TypeDocumentation> _references;
     private readonly IReadOnlyDictionary<string, TypeDocumentation> _componentsByName;
     private readonly IReadOnlyDictionary<string, TypeDocumentation> _referencesByName;
+    private readonly HashSet<string> _parameterTypeNames;
 
     public NTComponentsCatalog() {
         var documentedTypes = GeneratedCodeDocumentation.Model.Types;
@@ -57,6 +59,12 @@ public sealed class NTComponentsCatalog {
             .ThenBy(type => type.Name, StringComparer.Ordinal)
             .ToArray();
 
+        _parameterTypeNames = _components
+            .Where(HasDocumentationPage)
+            .SelectMany(component => component.Parameters)
+            .Where(parameter => IsPublicOrProtected(parameter.Accessibility))
+            .SelectMany(parameter => TypeNameRegex().Matches(parameter.TypeFullName).Select(match => match.Value))
+            .ToHashSet(StringComparer.Ordinal);
         _componentsByName = BuildLookup(_components);
         _referencesByName = BuildLookup(_references);
     }
@@ -229,7 +237,8 @@ public sealed class NTComponentsCatalog {
             component.CompatibilityDetails,
             component.IsObsolete,
             component.ObsoleteMessage,
-            component.Parameters.Where(parameter => IsPublicOrProtected(parameter.Accessibility)).Select(ToParameterDetails).OrderBy(parameter => parameter.CategoryOrder).ThenBy(parameter => parameter.Name, StringComparer.Ordinal).ToArray(),
+            // An overridden parameter is documented on both types; the component's own entry wins.
+            component.Parameters.Where(parameter => IsPublicOrProtected(parameter.Accessibility)).OrderBy(parameter => parameter.IsFromBaseType).DistinctBy(parameter => parameter.Name).Select(ToParameterDetails).OrderBy(parameter => parameter.CategoryOrder).ThenBy(parameter => parameter.Name, StringComparer.Ordinal).ToArray(),
             component.Methods.Where(IsConsumerMethod).Select(ToMemberDetails).ToArray(),
             relatedTypes,
             relatedComponents,
@@ -511,9 +520,18 @@ public sealed class NTComponentsCatalog {
 
     private string GetReferenceScope(TypeDocumentation reference) => GetUsingComponents(reference).Count > 0 ? CatalogInputValidator.ComponentApiReferenceScope : CatalogInputValidator.LibraryApiReferenceScope;
 
-    private static string GetComponentDocumentationUrl(TypeDocumentation component) => $"{DocumentationBaseUrl}/components/{GetSlug(component.Name)}";
+    // The documentation site leaves out NTBadge, and has a page for a helper type only when it is the type of a parameter.
+    // McpDocumentationUrls_PropertyTests compares every type with the site.
+    private static bool HasDocumentationPage(TypeDocumentation component) => component.Name != nameof(NTBadge);
 
-    private static string GetReferenceDocumentationUrl(TypeDocumentation reference) => $"{DocumentationBaseUrl}/reference/{(reference.Kind == "Enum" ? "enums" : "constants")}/{GetSlug(reference.FullName)}";
+    private bool HasReferencePage(TypeDocumentation reference) => reference.Kind == "Enum" || _parameterTypeNames.Contains(reference.FullName);
+
+    private static string? GetComponentDocumentationUrl(TypeDocumentation component) => HasDocumentationPage(component) ? $"{DocumentationBaseUrl}/components/{GetSlug(component.Name)}" : null;
+
+    private string? GetReferenceDocumentationUrl(TypeDocumentation reference) => HasReferencePage(reference) ? $"{DocumentationBaseUrl}/reference/{(reference.Kind == "Enum" ? "enums" : "constants")}/{GetSlug(reference.FullName)}" : null;
+
+    [GeneratedRegex("[A-Za-z_][A-Za-z0-9_.]*")]
+    private static partial Regex TypeNameRegex();
 
     private static string GetSlug(string value) {
         var slug = new StringBuilder(value.Length);

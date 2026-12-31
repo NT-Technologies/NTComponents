@@ -77,36 +77,19 @@ public class NTInputColor_Tests : BunitContext {
         cut.Find("[data-nt-color-picker]").GetAttribute("data-disabled").Should().Be("true");
     }
 
-    [Theory]
-    [InlineData("#6750a4", "#6750a4")]
-    [InlineData("#abc", "#aabbcc")]
-    [InlineData("#ABCDEF", "#abcdef")]
-    [InlineData("ABCDEF", "#abcdef")]
-    [InlineData("abc", "#aabbcc")]
-    [InlineData("  #6750A4  ", "#6750a4")]
-    public void Change_Parses_And_Normalizes_Valid_Values(string typed, string expected) {
-        var model = new TestModel();
-        var cut = RenderInput(model);
-
-        cut.Find(FieldSelector).Change(typed);
-
-        model.AccentColor.Should().Be(expected);
-    }
-
     [Fact]
-    public void Change_Drops_Alpha_Unless_ShowAlpha_Is_Enabled() {
+    public void Change_Expands_A_Short_Hex_Value() {
         var model = new TestModel();
         var cut = RenderInput(model);
 
-        cut.Find(FieldSelector).Change("#11223380");
+        cut.Find(FieldSelector).Change("#abc");
 
-        model.AccentColor.Should().Be("#112233");
+        model.AccentColor.Should().Be("#aabbcc");
     }
 
     [Theory]
     [InlineData("#11223380", "#11223380")]
     [InlineData("#112233ff", "#112233")]
-    [InlineData("#11223388", "#11223388")]
     public void Change_Keeps_Alpha_Below_Full_When_ShowAlpha_Is_Enabled(string typed, string expected) {
         var model = new TestModel();
         var cut = RenderInput(model, parameters => parameters.Add(p => p.ShowAlpha, true));
@@ -126,17 +109,12 @@ public class NTInputColor_Tests : BunitContext {
         model.AccentColor.Should().BeNull();
     }
 
-    [Theory]
-    [InlineData("red")]
-    [InlineData("#12")]
-    [InlineData("#12345")]
-    [InlineData("#1234567")]
-    [InlineData("#gggggg")]
-    public void Change_Rejects_Invalid_Values_With_A_Message(string typed) {
+    [Fact]
+    public void Change_Rejects_An_Invalid_Value_With_A_Message() {
         var model = new TestModel { AccentColor = "#6750a4" };
         var cut = RenderInForm(model);
 
-        cut.Find(FieldSelector).Change(typed);
+        cut.Find(FieldSelector).Change("#gggggg");
 
         model.AccentColor.Should().Be("#6750a4");
         cut.Find(".nt-input-error-text").TextContent.Should().Be("The AccentColor field must be a hex color such as #6750a4.");

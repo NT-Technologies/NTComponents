@@ -579,6 +579,13 @@ function getModeConfig(mode: DateTimePickerMode): { hasDate: boolean; hasTime: b
     return MODE_CONFIG[mode] ?? MODE_CONFIG.none;
 }
 
+const ISO_PATTERNS = {
+    date: /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/,
+    datetime: /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>[0-5]\d)(?:\.\d{1,3})?)?$/,
+    month: /^(?<year>\d{4})-(?<month>\d{2})$/,
+    time: /^(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>[0-5]\d)(?:\.\d{1,3})?)?$/,
+};
+const FORM_POST_FORMATS = { date: 'yyyy-MM-dd', datetime: 'yyyy-MM-ddTHH:mm:ss', month: 'yyyy-MM', time: 'HH:mm:ss' };
 const FORMAT_TOKEN_PATTERN = /yyyy|MM|M|dd|d|HH|H|hh|h|mm|m|ss|s|tt/g;
 
 function escapeRegex(value: string): string {
@@ -743,75 +750,25 @@ function parseDraft(mode: DateTimePickerMode, value: Maybe<string>, format?: May
         }
     }
 
-    if (mode === 'date') {
-        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-        if (!match) {
-            return null;
-        }
-
-        const year = toInt(match[1], 0);
-        const month = clamp(toInt(match[2], 1), 1, 12) - 1;
-        const day = clamp(toInt(match[3], 1), 1, 31);
-        return {
-            day,
-            hour: 0,
-            minute: 0,
-            month,
-            second: 0,
-            year,
-        };
+    if (mode === 'none') {
+        return null;
     }
 
-    if (mode === 'time') {
-        const match = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/.exec(value);
-        if (!match) {
-            return null;
-        }
-
-        const current = createDefaultDraft();
-        return {
-            day: current.day,
-            hour: clamp(toInt(match[1], 0), 0, 23),
-            minute: clamp(toInt(match[2], 0), 0, 59),
-            month: current.month,
-            second: 0,
-            year: current.year,
-        };
+    const parts = ISO_PATTERNS[mode].exec(value)?.groups;
+    if (!parts) {
+        return null;
     }
 
-    if (mode === 'month') {
-        const match = /^(\d{4})-(\d{2})$/.exec(value);
-        if (!match) {
-            return null;
-        }
-
-        return {
-            day: 1,
-            hour: 0,
-            minute: 0,
-            month: clamp(toInt(match[2], 1), 1, 12) - 1,
-            second: 0,
-            year: toInt(match[1], 0),
-        };
-    }
-
-    if (mode === 'datetime') {
-        const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/.exec(value);
-        if (!match) {
-            return null;
-        }
-
-        return {
-            day: clamp(toInt(match[3], 1), 1, 31),
-            hour: clamp(toInt(match[4], 0), 0, 23),
-            minute: clamp(toInt(match[5], 0), 0, 59),
-            month: clamp(toInt(match[2], 1), 1, 12) - 1,
-            second: 0,
-            year: toInt(match[1], 0),
-        };
-    }
-
-    return null;
+    const today = createDefaultDraft();
+    const draft: PickerDraft = {
+        day: mode === 'time' ? today.day : toInt(parts.day, 1),
+        hour: toInt(parts.hour),
+        minute: toInt(parts.minute),
+        month: mode === 'time' ? today.month : toInt(parts.month) - 1,
+        second: format?.includes('s') ? toInt(parts.second) : 0,
+        year: mode === 'time' ? today.year : toInt(parts.year),
+    };
+    return draft.year >= MIN_PICKER_YEAR && isValidDate(draft.year, draft.month, draft.day) && draft.hour <= 23 && draft.minute <= 59 ? draft : null;
 }
 
 function formatDraftWithPattern(format: string, draft: PickerDraft): string {
@@ -980,6 +937,31 @@ function setInputParseError(state: PickerState, message: string | null): void {
     delete state.input.dataset.ntDtpParseInvalid;
     delete state.input.dataset.ntDtpPreviousAriaInvalid;
     field?.classList.remove('nt-dtp-parse-invalid');
+}
+
+// The server cannot tell which format the input shows, so a custom format posts through a hidden ISO value.
+function syncFormPostValue(state: PickerState): void {
+    const formValue = state.input.closest('.nt-input-control-container')?.querySelector<HTMLInputElement>('nt-form-value, input[type="hidden"][name]');
+    if (!formValue || state.mode === 'none') {
+        return;
+    }
+
+    const value = state.input.value.trim();
+    const format = state.input.getAttribute('format') ?? '';
+    const parsed = parseDraft(state.mode, value, format);
+    if (!parsed) {
+        // The mark makes the server report the text. Without it, the server could read 05-03-2026 month first.
+        formValue.value = value && `?${value}`;
+        return;
+    }
+
+    // The picker fills parts the format leaves out from the clock, which the user never sees.
+    const { tokens } = getFormatPattern(format);
+    const shows = (part: RegExp): boolean => tokens.some(token => part.test(token));
+    const hour = shows(/^h/i) ? parsed.hour : 0;
+    const minute = shows(/^m/) ? parsed.minute : 0;
+    const day = shows(/^d/) ? parsed.day : 1;
+    formValue.value = formatDraftWithPattern(FORM_POST_FORMATS[state.mode], { ...parsed, day, hour, minute });
 }
 
 function trySyncDraftFromInputValue(state: PickerState): boolean {
@@ -1919,6 +1901,7 @@ function createPickerState(input: HTMLInputElement, picker: HTMLElement): Picker
     };
 
     state.onInputInput = () => {
+        syncFormPostValue(state);
         if (trySyncDraftFromInputValue(state)) {
             if (state.isOpen) {
                 renderPicker(state);
@@ -2069,6 +2052,11 @@ function createPickerState(input: HTMLInputElement, picker: HTMLElement): Picker
     state.elements.yearList?.addEventListener('scroll', state.onYearListScroll);
 
     configureStateFromAttributes(state);
+    if (input.value !== input.defaultValue) {
+        // The user typed, or the browser restored the field, before this script loaded.
+        syncFormPostValue(state);
+    }
+
     return state;
 }
 

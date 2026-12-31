@@ -71,6 +71,46 @@ public class DatePickersStaticSsr_IntegrationTests : IAsyncLifetime {
         await Assertions.Expect(_page.GetByTestId("date-ssr-form-result")).ToHaveTextAsync("");
     }
 
+    [Fact]
+    public async Task Day_First_Date_And_Read_Only_Time_Post_The_Values_They_Show() {
+        ArgumentNullException.ThrowIfNull(_fixture);
+        ArgumentNullException.ThrowIfNull(_page);
+
+        await _page.GotoAsync($"{_fixture.ServerAddress}/formatted-values-ssr-form", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await Assertions.Expect(_page.GetByTestId("formatted-values-ssr-form-runtime")).ToHaveTextAsync("Runtime: static");
+        var submit = _page.GetByRole(AriaRole.Button, new() { Name = "Submit" });
+        var date = _page.Locator("#formatted-values-ssr-form-date");
+        var result = _page.GetByTestId("formatted-values-ssr-form-result");
+
+        await Assertions.Expect(date).ToHaveValueAsync("05/03/2026");
+        await submit.ClickAsync();
+        await Assertions.Expect(result).ToHaveTextAsync("2026-03-05 at 09:00:30");
+
+        await date.FillAsync("7/4/2026");
+        // Tab closes the calendar that focus opened over the button.
+        await date.PressAsync("Tab");
+        await submit.ClickAsync();
+        await Assertions.Expect(result).ToHaveTextAsync("2026-04-07 at 09:00:30");
+    }
+
+    [Fact]
+    public async Task Reset_Form_Posts_The_Date_It_Shows_Again() {
+        ArgumentNullException.ThrowIfNull(_fixture);
+        ArgumentNullException.ThrowIfNull(_page);
+
+        await _page.GotoAsync($"{_fixture.ServerAddress}/formatted-values-ssr-form", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        var date = _page.Locator("#formatted-values-ssr-form-date");
+        await date.FillAsync("7/4/2026");
+        await date.PressAsync("Tab");
+        await Assertions.Expect(date).ToHaveValueAsync("07/04/2026");
+
+        await _page.GetByTestId("formatted-values-ssr-form").EvaluateAsync("form => form.reset()");
+        await Assertions.Expect(date).ToHaveValueAsync("05/03/2026");
+        await _page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();
+
+        await Assertions.Expect(_page.GetByTestId("formatted-values-ssr-form-result")).ToHaveTextAsync("2026-03-05 at 09:00:30");
+    }
+
     private async Task<ILocator> OpenFormAsync() {
         ArgumentNullException.ThrowIfNull(_fixture);
         ArgumentNullException.ThrowIfNull(_page);

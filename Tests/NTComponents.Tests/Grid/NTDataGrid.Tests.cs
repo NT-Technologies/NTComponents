@@ -260,6 +260,7 @@ public class NTDataGrid_Tests : BunitContext {
             .Add(grid => grid.Items, _items)
             .Add(grid => grid.ShowPagination, true)
             .Add(grid => grid.PersistPageSizeInQuery, true)
+            .Add(grid => grid.PageSizeOptions, [1, 25])
             .Add(grid => grid.ChildContent, DefaultColumns));
         cut.Find("tbody tr").TextContent.Should().Contain("Alpha");
         var link = cut.FindAll(".nt-pagination-page-size a").Single(element => element.TextContent == "25");

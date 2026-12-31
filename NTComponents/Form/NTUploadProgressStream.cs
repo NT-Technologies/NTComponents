@@ -27,25 +27,25 @@ internal sealed class NTUploadProgressStream : Stream {
 
     public override int Read(byte[] buffer, int offset, int count) {
         var bytesRead = _inner.Read(buffer, offset, count);
-        ReportRead(bytesRead);
+        _ = ReportReadAsync(bytesRead, count);
         return bytesRead;
     }
 
     public override int Read(Span<byte> buffer) {
         var bytesRead = _inner.Read(buffer);
-        ReportRead(bytesRead);
+        _ = ReportReadAsync(bytesRead, buffer.Length);
         return bytesRead;
     }
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) {
         var bytesRead = await _inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-        await ReportReadAsync(bytesRead).ConfigureAwait(false);
+        await ReportReadAsync(bytesRead, buffer.Length).ConfigureAwait(false);
         return bytesRead;
     }
 
     public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) {
         var bytesRead = await _inner.ReadAsync(buffer.AsMemory(offset, count), cancellationToken).ConfigureAwait(false);
-        await ReportReadAsync(bytesRead).ConfigureAwait(false);
+        await ReportReadAsync(bytesRead, count).ConfigureAwait(false);
         return bytesRead;
     }
 
@@ -73,21 +73,13 @@ internal sealed class NTUploadProgressStream : Stream {
         await base.DisposeAsync().ConfigureAwait(false);
     }
 
-    private void ReportRead(int bytesRead) {
-        if (bytesRead > 0) {
-            _ = _onBytesRead(bytesRead);
-            return;
-        }
-
-        _ = CompleteAsync();
-    }
-
-    private Task ReportReadAsync(int bytesRead) {
+    private Task ReportReadAsync(int bytesRead, int bytesRequested) {
         if (bytesRead > 0) {
             return _onBytesRead(bytesRead);
         }
 
-        return CompleteAsync();
+        // Reading into an empty buffer returns 0 anywhere in the file, so it does not mean the end.
+        return bytesRequested > 0 ? CompleteAsync() : Task.CompletedTask;
     }
 
     private Task CompleteAsync() {

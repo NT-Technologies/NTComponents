@@ -30,8 +30,9 @@ internal sealed class NTInputDateRangeValue : InputBase<DateOnly?> {
         builder.AddAttribute(2, "type", "hidden");
         builder.AddAttribute(3, "name", Name ?? NameAttributeValue);
         builder.AddAttribute(4, "value", CurrentValueAsString);
-        builder.AddAttribute(5, "disabled", Disabled);
-        builder.AddAttribute(6, "onchange", EventCallback.Factory.CreateBinder<string?>(this, value => CurrentValueAsString = value, CurrentValueAsString));
+        builder.AddAttribute(5, "data-nt-default", CurrentValueAsString ?? string.Empty);
+        builder.AddAttribute(6, "disabled", Disabled);
+        builder.AddAttribute(7, "onchange", EventCallback.Factory.CreateBinder<string?>(this, value => CurrentValueAsString = value, CurrentValueAsString));
         builder.CloseElement();
     }
 

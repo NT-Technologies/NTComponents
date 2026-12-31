@@ -37,7 +37,12 @@ const DAY_MS = 86400000;
 const instances = new Map<HTMLElement, FieldInstance>();
 
 // Dates are 'yyyy-MM-dd' strings, so string comparison is date comparison and no time zone is involved.
-const toIso = (time: number): string => new Date(time).toISOString().slice(0, 10);
+// Date.UTC reads the years 0 to 99 as 1900 to 1999; setUTCFullYear does not.
+const utc = (year: number, month: number, day: number): number => new Date(0).setUTCFullYear(year, month, day);
+// The first and last dates that fit 'yyyy-MM-dd' and DateOnly.
+const FIRST_TIME = Date.parse('0001-01-01');
+const LAST_TIME = Date.parse('9999-12-31');
+const toIso = (time: number): string => new Date(Math.min(Math.max(time, FIRST_TIME), LAST_TIME)).toISOString().slice(0, 10);
 const addDays = (date: string, days: number): string => toIso(Date.parse(date) + days * DAY_MS);
 const dayOfWeek = (date: string): number => new Date(Date.parse(date)).getUTCDay();
 const monthStart = (date: string): string => `${date.slice(0, 8)}01`;
@@ -45,13 +50,13 @@ const monthStart = (date: string): string => `${date.slice(0, 8)}01`;
 function addMonths(date: string, months: number): string {
     const year = Number(date.slice(0, 4));
     const month = Number(date.slice(5, 7)) - 1 + months;
-    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    return toIso(Date.UTC(year, month, Math.min(Number(date.slice(8, 10)), lastDay)));
+    const lastDay = new Date(utc(year, month + 1, 0)).getUTCDate();
+    return toIso(utc(year, month, Math.min(Number(date.slice(8, 10)), lastDay)));
 }
 
 function today(): string {
     const now = new Date();
-    return toIso(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    return toIso(utc(now.getFullYear(), now.getMonth(), now.getDate()));
 }
 
 export function initialActive(start: Maybe<string>, end: Maybe<string>): Active {
@@ -60,12 +65,8 @@ export function initialActive(start: Maybe<string>, end: Maybe<string>): Active 
 
 export function pickDate(selection: Selection, date: string): PickResult {
     const { start, end, active } = selection;
-    if (active === 'start') {
+    if (active === 'start' || !start) {
         return { start: date, end: end && end < date ? null : end, active: 'end', close: false };
-    }
-
-    if (!start) {
-        return { start: date, end, active: 'end', close: false };
     }
 
     if (date < start) {
@@ -136,15 +137,21 @@ function build(instance: FieldInstance): void {
     }
 
     const rows: HTMLElement[] = [weekdays];
-    let date = addDays(instance.view, -((dayOfWeek(instance.view) - firstDay + 7) % 7));
+    let time = Date.parse(instance.view) - ((dayOfWeek(instance.view) - firstDay + 7) % 7) * DAY_MS;
     for (let week = 0; week < 6; week++) {
         const row = document.createElement('div');
         row.className = 'week';
         row.setAttribute('role', 'row');
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < 7; i++, time += DAY_MS) {
             const cell = document.createElement('div');
             cell.className = 'day-cell';
             cell.setAttribute('role', 'gridcell');
+            row.append(cell);
+            if (time < FIRST_TIME || time > LAST_TIME) {
+                continue;
+            }
+
+            const date = toIso(time);
             cell.dataset.date = date;
             const button = document.createElement('button');
             button.type = 'button';
@@ -153,8 +160,6 @@ function build(instance: FieldInstance): void {
             button.textContent = String(Number(date.slice(8, 10)));
             button.setAttribute('aria-label', format(date, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }));
             cell.append(button);
-            row.append(cell);
-            date = addDays(date, 1);
         }
 
         rows.push(row);
@@ -206,7 +211,7 @@ function paint(instance: FieldInstance): void {
     const banded = !!start && !!previewEnd && previewEnd > start;
     const current = today();
 
-    for (const cell of instance.grid.querySelectorAll<HTMLElement>('.day-cell')) {
+    for (const cell of instance.grid.querySelectorAll<HTMLElement>('.day-cell[data-date]')) {
         const date = cell.dataset.date!;
         const button = cell.firstElementChild as HTMLButtonElement;
         const selected = date === start || date === end;

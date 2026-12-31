@@ -32,7 +32,8 @@ public class NTInputNumeric<TNumber> : NTInputBase<TNumber?> where TNumber : str
     private protected override string BadInputMessage => string.Format(CultureInfo.InvariantCulture, "The {0} field must be a number.", DisplayName ?? FieldIdentifier.FieldName);
 
     /// <inheritdoc />
-    protected override string? FormatValueAsString(TNumber? value) => IsBadInputBound ? string.Empty : base.FormatValueAsString(value) ?? string.Empty;
+    /// <remarks>A number input holds invariant text, whatever the user's culture.</remarks>
+    protected override string? FormatValueAsString(TNumber? value) => IsBadInputBound ? string.Empty : value?.ToString(null, CultureInfo.InvariantCulture) ?? string.Empty;
 
     /// <inheritdoc />
     protected override bool TryParseValueFromString(string? value, [MaybeNullWhen(false)] out TNumber? result, [NotNullWhen(false)] out string? validationErrorMessage) {

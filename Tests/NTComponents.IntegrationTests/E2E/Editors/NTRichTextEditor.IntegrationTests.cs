@@ -157,6 +157,7 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
     [Theory]
     [InlineData("text/plain", "## Pasted\n\n- **one**\n- two", "<p>Start</p><h2>Pasted</h2><ul><li><strong>one</strong></li><li>two</li></ul>")]
     [InlineData("text/html", "<h2 onclick=\"alert(1)\">Pasted</h2><hr><p><span style=\"font-weight:700\">bold</span></p>", "<p>Start</p><h2>Pasted</h2><p><strong>bold</strong></p>")]
+    [InlineData("text/html", "<form style=\"color:red\"><h2>Pasted</h2><p>form</p><input name=\"replaceWith\"><input name=\"childNodes\"><input name=\"style\"></form>", "<p>Start</p><h2>Pasted</h2><p>form</p>")]
     public async Task Paste_Converts_Markdown_And_Html_Into_Editor_Value(string format, string clipboardText, string expectedValue) {
         ArgumentNullException.ThrowIfNull(_page);
 
@@ -166,6 +167,28 @@ public class NTRichTextEditor_IntegrationTests : IAsyncLifetime {
 
         (await DispatchTransferAsync(ServerEditorTestId, "paste", format, clipboardText)).Should().BeTrue();
         await WaitForHiddenValueAsync(ServerEditorTestId, expectedValue);
+    }
+
+    // Only a real browser shows this: it updates every live range on every change to the document.
+    [Fact]
+    public async Task Sanitizing_Thousands_Of_Unwrapped_Elements_Does_Not_Freeze_The_Page() {
+        // Arrange
+        ArgumentNullException.ThrowIfNull(_page);
+        await NavigateToRichTextEditorAsync();
+
+        // Act
+        var milliseconds = await _page.EvaluateAsync<double>("""
+            async () => {
+                const { __testHooks } = await import('/_content/NTComponents/Editors/NTRichTextEditor.razor.js');
+                const html = '<p><font>a</font></p>'.repeat(20000);
+                const started = performance.now();
+                __testHooks.sanitizeEditorHtml(html);
+                return performance.now() - started;
+            }
+            """);
+
+        // Assert
+        milliseconds.Should().BeLessThan(1500);
     }
 
     [Fact]

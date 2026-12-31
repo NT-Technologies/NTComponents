@@ -489,7 +489,8 @@ public partial class NTInputSlider<TNumber> where TNumber : struct, INumber<TNum
             return EffectiveMin;
         }
 
-        if (value < EffectiveMin) {
+        // NaN is neither below nor above any bound.
+        if (value < EffectiveMin || TNumber.IsNaN(value)) {
             return EffectiveMin;
         }
 

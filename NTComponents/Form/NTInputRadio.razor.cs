@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using NTComponents.Core;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 
 using NTComponents.CodeDocumentation;
 namespace NTComponents;
@@ -120,7 +119,8 @@ public partial class NTInputRadio<[DynamicallyAccessedMembers(DynamicallyAccesse
 
     private bool IsSelected => EqualityComparer<TValue>.Default.Equals(SelectedValue, Value);
 
-    private string? ValueAsString => BindConverter.FormatValue(Value?.ToString(), CultureInfo.CurrentCulture);
+    // A radio without a value attribute reports "on", so an option for null writes an empty one.
+    internal string ValueAsString => FormPostValue.Format(Value);
 
     /// <inheritdoc />
     public void Dispose() {
@@ -209,5 +209,5 @@ public partial class NTInputRadio<[DynamicallyAccessedMembers(DynamicallyAccesse
 
     private string? GetAdditionalClass() => AdditionalAttributes?.TryGetValue("class", out var @class) == true ? @class?.ToString() : null;
 
-    private Task OnChangeAsync(ChangeEventArgs args) => Group.SelectValueFromStringAsync(args.Value?.ToString());
+    private Task OnChangeAsync(ChangeEventArgs args) => Group.SelectRadioAsync(this, args.Value?.ToString());
 }

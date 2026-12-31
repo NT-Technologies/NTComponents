@@ -495,6 +495,42 @@ public class NTInputText_Tests : BunitContext {
         new ExposedInputBase().ExposedInputTypeAttribute.Should().Be(InputType.Text);
     }
 
+    [Fact]
+    public void StoredNumberStartingWithTheMasksDigit_IsShownWhole() {
+        // Act
+        var cut = RenderInput(new TestModel { Name = "012345678" }, parameters => parameters
+            .Add(input => input.InputType, TextInputType.Tel)
+            .Add(input => input.PhoneMask, "0## ### ####"));
+
+        // Assert
+        cut.Find("input[type=tel]").GetAttribute("value").Should().Be("001 234 5678");
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("012345678");
+    }
+
+    [Theory]
+    [InlineData("+1 (###) ###-####", "+1 (555) 123-4567", "5551234567")]
+    [InlineData("+1 (###) ###-####", "+1 (155) 512-3456", "1555123456")]
+    [InlineData("+1 (###) ###-####", "+15551234567", "5551234567")]
+    [InlineData("+1 (###) ###-####", "15551234567", "5551234567")]
+    [InlineData("(###) 555-####", "(212) 555-1234", "2121234")]
+    [InlineData("0## (###) ####", "012 (345) 6789", "123456789")]
+    [InlineData("0## (###) ####", "012 (3", "123")]
+    public void PhoneMaskWithFixedDigits_KeepsTheTypedNumber(string mask, string typed, string expected) {
+        // Arrange
+        string? phone = null;
+        var cut = Render<NTInputText>(parameters => parameters
+            .Bind(input => input.Value, phone, value => phone = value)
+            .Add(input => input.InputType, TextInputType.Tel)
+            .Add(input => input.PhoneMask, mask));
+
+        // Act
+        cut.Find("input").Change(typed);
+
+        // Assert
+        phone.Should().Be(expected);
+        cut.Find("input[type=tel]").GetAttribute("value").Should().Be(typed.Contains('(') ? typed : "+1 (555) 123-4567");
+    }
+
     private IRenderedComponent<NTInputText> RenderInput(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTInputText>>? configure = null) {
         model ??= new TestModel();
         return Render<NTInputText>(parameters => {

@@ -1,0 +1,1 @@
+.light{--md-sys-color-primary:#000000;--md-extended-color-brand-color:#111111;--md-extended-color-brand-on-color:#222222;--md-extended-color-brand-color-container:#333333;--md-extended-color-brand-on-color-container:#444444;}

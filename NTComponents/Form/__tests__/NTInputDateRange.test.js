@@ -592,4 +592,20 @@ describe('NTInputDateRange popover behavior', () => {
         detached.querySelector('[data-nt-input-date-range-input]').click();
         expect(popover().showPopover).not.toHaveBeenCalled();
     });
+
+    it.each([
+        ['9999-12-31', '9999-11-28', '9999-12-31'],
+        ['0001-01-01', '0001-01-01', '0001-02-10'],
+    ])('shows only real dates, once each, in the month of %s', (start, first, last) => {
+        mount({ start });
+        input().click();
+
+        const dates = [...root.querySelectorAll('button[data-date]')].map(button => button.dataset.date);
+
+        expect(dates[0]).toBe(first);
+        expect(dates.at(-1)).toBe(last);
+        expect(new Set(dates).size).toBe(dates.length);
+        expect(root.querySelectorAll('.day-cell')).toHaveLength(42);
+        expect(root.querySelectorAll('button[data-date][tabindex="0"]')).toHaveLength(1);
+    });
 });

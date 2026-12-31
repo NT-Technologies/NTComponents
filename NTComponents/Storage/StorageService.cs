@@ -171,7 +171,7 @@ internal abstract class StorageService(IJSRuntime _jsRuntime) : IStorageService 
         }
         ArgumentNullException.ThrowIfNull(data);
 
-        var oldValue = GetItemAsStringAsync(key, cancellationToken);
+        var oldValue = await GetOldValueAsync(key, cancellationToken);
         var changingArgs = new ChangingEventArgs { Key = key, OldValue = oldValue, NewValue = data };
         Changing?.Invoke(this, changingArgs);
 
@@ -180,14 +180,12 @@ internal abstract class StorageService(IJSRuntime _jsRuntime) : IStorageService 
         }
 
         try {
-            await _jsRuntime.InvokeVoidAsync($"{_storageType}.setItem", cancellationToken, key, data);
+            await _jsRuntime.InvokeVoidAsync($"{_storageType}.setItem", cancellationToken, key, ReadsBackUnchanged(data) ? data : JsonSerializer.Serialize(data, DefaultJsonSerializerContext.Default.String));
             Changed?.Invoke(this, new ChangedEventArgs { Key = key, OldValue = changingArgs.OldValue, NewValue = data });
         }
         catch (Exception exception) when (IsStorageDisabledException(exception)) {
             throw new BrowserStorageDisabledException(_storageNotAvailableMessage, exception);
         }
-
-        Changed?.Invoke(this, new ChangedEventArgs { Key = key, OldValue = changingArgs.OldValue, NewValue = data });
     }
 
     /// <inheritdoc />
@@ -196,7 +194,7 @@ internal abstract class StorageService(IJSRuntime _jsRuntime) : IStorageService 
             throw new ArgumentNullException(nameof(key));
         }
 
-        var oldValue = GetItemAsStringAsync(key, cancellationToken);
+        var oldValue = await GetOldValueAsync(key, cancellationToken);
         var changingArgs = new ChangingEventArgs { Key = key, OldValue = oldValue, NewValue = data };
         Changing?.Invoke(this, changingArgs);
 
@@ -213,6 +211,29 @@ internal abstract class StorageService(IJSRuntime _jsRuntime) : IStorageService 
         }
         catch (Exception exception) when (IsStorageDisabledException(exception)) {
             throw new BrowserStorageDisabledException(_storageNotAvailableMessage, exception);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the value a write replaces, or <see langword="null" /> without asking the browser when nothing listens for changes.
+    /// </summary>
+    private ValueTask<string?> GetOldValueAsync(string key, CancellationToken cancellationToken) => Changing is null && Changed is null ? default : GetItemAsStringAsync(key, cancellationToken);
+
+    /// <summary>
+    ///     Determines whether <see cref="GetItemAsStringAsync" /> returns <paramref name="data" /> when it is stored as it is. It
+    ///     reads blank text as nothing, and JSON that is null or a string as the value it holds.
+    /// </summary>
+    private static bool ReadsBackUnchanged(string data) {
+        if (string.IsNullOrWhiteSpace(data)) {
+            return false;
+        }
+
+        try {
+            return JsonSerializer.Deserialize(data, DefaultJsonSerializerContext.Default.String) == data;
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException) {
+            // It is no JSON, or no valid text at all, such as half an emoji.
+            return true;
         }
     }
 

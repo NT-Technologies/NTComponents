@@ -1,0 +1,73 @@
+# libFuzzer dictionary for every target: the names, values and separators they read, so mutated inputs get past the parser.
+
+# items_provider_request: the query keys, and sort values in both documented forms
+"&"
+"="
+"StartIndex="
+"&Count="
+"&Sorts="
+"&SortOnProperties="
+"Name,Ascending"
+"Name,Descending"
+"[Name,Ascending]"
+"%2C"
+"%5B"
+"%5D"
+"+"
+"-1"
+"2147483647"
+"2147483648"
+
+# catalog_search: words the catalog matches, and the characters that split terms
+"NT"
+"Button"
+"button"
+"NTDataGrid"
+"grid"
+"."
+"<"
+">"
+" "
+
+# currency_input: symbols, codes and separators (libFuzzer takes bytes outside ASCII as hex)
+"$"
+"kr."
+"CHF"
+"USD"
+"("
+")"
+"-"
+","
+"\xE2\x82\xAC"
+"\xE2\x80\x99"
+"\xD9\xAB"
+
+# phone_input
+"+1 "
+"(555) "
+"\xD9\xA5"
+
+# theme_files: the selector, the token prefixes and suffixes, and the CSS punctuation
+".light"
+"--md-sys-color-"
+"primary"
+"--md-extended-color-"
+"-color"
+"-on-color"
+"-color-container"
+"-on-color-container"
+"{"
+"}"
+":"
+";"
+"--"
+"/*"
+"*/"
+
+# grid_url: the grid's own query keys, and sorts
+"ntdg-page="
+"ntdg-pageSize="
+"ntdg-sort="
+"Length:asc"
+"Length:desc"
+"%3A"

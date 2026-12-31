@@ -117,7 +117,7 @@
                                     aria-disabled="@(disabled ? "true" : null)"
                                     disabled="@disabled"
                                     data-nt-combobox-option="true"
-                                    data-nt-combobox-value="@FormatOptionValue(option.Value)"
+                                    data-nt-combobox-value="@FormPostValue.Format(option.Value)"
                                     data-nt-combobox-label="@option.Label">
                                 @if (option.LeadingIcon is not null) {
                                     <span class="nt-combobox-option-leading" aria-hidden="true">
@@ -171,7 +171,7 @@
             @foreach (var selectedValue in selectedValues) {
                 <input type="hidden"
                        name="@ElementName"
-                       value="@FormatOptionValue(selectedValue)" />
+                       value="@FormPostValue.Format(selectedValue)" />
             }
         }
     </span>

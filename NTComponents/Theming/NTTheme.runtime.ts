@@ -179,19 +179,20 @@
         const fileName = typeof value === 'string' ? value.trim() : '';
         return fileName && !hasScheme(fileName) && !fileName.startsWith('//') && !fileName.startsWith('/') ? fileName : fallback;
     };
+    // Resolves a URL on the page's own origin; null for another origin or text that is no URL. A blob: URL has the page's
+    // origin but no path to resolve against, so the scheme has to match too.
+    const resolveOwnUrl = (value: string, base: string): string | null => {
+        try {
+            const url = new URL(value, base);
+            return url.origin === rootWindow.location.origin && url.protocol === rootWindow.location.protocol ? url.href : null;
+        } catch {
+            return null;
+        }
+    };
     const safeThemesRoot = (root: unknown): string => {
         const value = typeof root === 'string' && root.trim() ? root.trim() : defaultConfig.themesRoot;
 
-        if (value.startsWith('//')) {
-            return defaultConfig.themesRoot;
-        }
-
-        try {
-            const url = new URL(value.endsWith('/') ? value : `${value}/`, rootWindow.location.href);
-            return url.origin === rootWindow.location.origin ? url.href : new URL(defaultConfig.themesRoot, rootWindow.location.href).href;
-        } catch {
-            return new URL(defaultConfig.themesRoot, rootWindow.location.href).href;
-        }
+        return resolveOwnUrl(value.endsWith('/') ? value : `${value}/`, rootWindow.location.href) ?? new URL(`${defaultConfig.themesRoot}/`, rootWindow.location.href).href;
     };
 
     type NTThemeCssKey = 'lightDefaultCss' | 'lightMediumCss' | 'lightHighCss' | 'darkDefaultCss' | 'darkMediumCss' | 'darkHighCss';
@@ -208,8 +209,7 @@
 
     const resolveThemeHref = (config: NTThemeConfiguration, theme: NTThemeName, contrast: NTThemeContrastName): string => {
         const rootUrl = safeThemesRoot(config.themesRoot);
-        const cssUrl = new URL(getCssFile(config, theme, contrast), rootUrl);
-        return cssUrl.origin === rootWindow.location.origin ? cssUrl.href : new URL(defaultConfig.lightDefaultCss, safeThemesRoot(defaultConfig.themesRoot)).href;
+        return resolveOwnUrl(getCssFile(config, theme, contrast), rootUrl) ?? new URL(getCssFile(defaultConfig, theme, contrast), rootUrl).href;
     };
 
     const resetThemeLink = (link: HTMLLinkElement): void => {

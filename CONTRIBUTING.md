@@ -23,16 +23,17 @@ dotnet build NTComponents.slnx -c Release
 
 ## Tests
 
-Run both suites before opening a pull request. CI runs them too.
+Run these suites before opening a pull request. CI runs them too.
 
 ```powershell
 dotnet test --project Tests/NTComponents.Tests/NTComponents.Tests.csproj -c Release --no-build
+dotnet test --project Tests/NTComponents.PropertyTests/NTComponents.PropertyTests.csproj -c Release --no-build
 npm test
 ```
 
 Run `pwsh ./test-aot-compatibility.ps1` when you change trimming behavior, JavaScript interop, static assets, or public component APIs.
 
-Use xUnit v3 and bUnit for C# tests (`*.Tests.cs`), Jest for JavaScript modules (`*.test.js`), and Playwright in `Tests/NTComponents.IntegrationTests` for browser end-to-end coverage.
+Use xUnit v3 and bUnit for C# tests (`*.Tests.cs`), Jest for JavaScript modules (`*.test.js`), and Playwright in `Tests/NTComponents.IntegrationTests` for browser end-to-end coverage. Use property tests for rules that hold over a range of inputs (CsCheck in `*.PropertyTests.cs`, fast-check in `*.property.test.js`), and a SharpFuzz target (`*.FuzzTests.cs`) for code that parses outside input. `Tests/AGENTS.md` has the full rules.
 
 ## Component Conventions
 

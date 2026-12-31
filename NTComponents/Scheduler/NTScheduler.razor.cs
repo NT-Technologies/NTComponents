@@ -244,24 +244,13 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
 
     private DateOnly DisplayDate => ToDisplayDate(Date);
 
-    private DateOnly PickerDate => View == NTSchedulerView.Week ? StartOfWeek(DisplayDate) : DisplayDate;
+    private DateOnly PickerDate => View == NTSchedulerView.Week ? WeekDates[0] : DisplayDate;
 
     private IReadOnlyList<DateOnly> DayDates => [DisplayDate];
 
-    private IReadOnlyList<DateOnly> MonthDates {
-        get {
-            var firstOfMonth = new DateOnly(DisplayDate.Year, DisplayDate.Month, 1);
-            var start = StartOfWeek(firstOfMonth);
-            return [.. Enumerable.Range(0, 42).Select(start.AddDays)];
-        }
-    }
+    private IReadOnlyList<DateOnly> MonthDates => GetDatesFromStartOfWeek(new DateOnly(DisplayDate.Year, DisplayDate.Month, 1), 42);
 
-    private IReadOnlyList<DateOnly> WeekDates {
-        get {
-            var start = StartOfWeek(DisplayDate);
-            return [.. Enumerable.Range(0, 7).Select(start.AddDays)];
-        }
-    }
+    private IReadOnlyList<DateOnly> WeekDates => GetDatesFromStartOfWeek(DisplayDate, 7);
 
     private string ViewTitle => View switch {
         NTSchedulerView.Month => DisplayDate.ToString("MMMM yyyy", _culture),
@@ -284,15 +273,15 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
 
         builder.OpenElement(sequence++, "div");
         builder.AddAttribute(sequence++, "class", "month-weekdays");
-        foreach (var weekday in GetWeekdayLabels()) {
+        var dates = MonthDates;
+        foreach (var date in dates.Take(7)) {
             builder.OpenElement(sequence++, "div");
             builder.AddAttribute(sequence++, "class", "weekday-heading");
-            builder.AddContent(sequence++, weekday);
+            builder.AddContent(sequence++, date.ToString("ddd", _culture));
             builder.CloseElement();
         }
         builder.CloseElement();
 
-        var dates = MonthDates;
         foreach (var week in dates.Chunk(7)) {
             var segments = BuildAllDaySegments(week, true, infos);
             builder.OpenElement(sequence++, "div");
@@ -405,7 +394,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         var displayStart = TimeZoneInfo.ConvertTime(previousStart, TimeZone);
         var targetTime = minutes.HasValue ? TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(Math.Clamp(minutes.Value, 0, MinutesPerDay - DragSnapMinutes))) : TimeOnly.FromDateTime(displayStart.DateTime);
         var newStart = CreateDateTimeOffset(targetDate, targetTime);
-        var newEnd = newStart.Add(previousEnd - previousStart);
+        var newEnd = AddLength(newStart, previousEnd - previousStart);
 
         if (AutoUpdateEventsOnDrop) {
             @event.EventStart = newStart;
@@ -688,8 +677,11 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
             var displayEnd = TimeZoneInfo.ConvertTime(@event.EventEnd, TimeZone);
             var startDate = DateOnly.FromDateTime(displayStart.DateTime);
             var endDate = DateOnly.FromDateTime(displayEnd.DateTime);
+            var endMinute = (displayEnd.Hour * 60) + displayEnd.Minute;
             if (displayEnd.TimeOfDay == TimeSpan.Zero && displayEnd > displayStart) {
+                // An event ending at midnight fills its last day rather than starting another one.
                 endDate = endDate.AddDays(-1);
+                endMinute = MinutesPerDay;
             }
 
             infos.Add(new EventInfo(
@@ -697,7 +689,7 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
                 startDate,
                 endDate,
                 (displayStart.Hour * 60) + displayStart.Minute,
-                (displayEnd.Hour * 60) + displayEnd.Minute,
+                endMinute,
                 canClickEvents ? GetEventLabel(@event, displayStart, displayEnd, startDate, endDate) : null));
         }
 
@@ -869,26 +861,35 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
 
     private DateTimeOffset CreateDateTimeOffset(DateOnly date, TimeOnly time) {
         var localDateTime = date.ToDateTime(time, DateTimeKind.Unspecified);
-        return new DateTimeOffset(localDateTime, TimeZone.GetUtcOffset(localDateTime));
+        var offset = TimeZone.GetUtcOffset(localDateTime);
+        var utcTicks = localDateTime.Ticks - offset.Ticks;
+
+        // The first and last hours of the calendar can lie outside it in UTC.
+        return utcTicks < DateTimeOffset.MinValue.UtcTicks ? DateTimeOffset.MinValue
+            : utcTicks > DateTimeOffset.MaxValue.UtcTicks ? DateTimeOffset.MaxValue
+            : new DateTimeOffset(localDateTime, offset);
     }
 
     private DateTimeOffset CreateDateTimeOffset(DateOnly date, int minute) {
         var clampedMinute = Math.Clamp(minute, 0, MinutesPerDay);
-        return clampedMinute == MinutesPerDay
-            ? CreateDateTimeOffset(date.AddDays(1), TimeOnly.MinValue)
-            : CreateDateTimeOffset(date, TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(clampedMinute)));
+        return clampedMinute < MinutesPerDay ? CreateDateTimeOffset(date, TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(clampedMinute)))
+            : date < DateOnly.MaxValue ? CreateDateTimeOffset(date.AddDays(1), TimeOnly.MinValue)
+            : DateTimeOffset.MaxValue;
+    }
+
+    private static DateTimeOffset AddLength(DateTimeOffset start, TimeSpan length) {
+        try {
+            return start.Add(length);
+        }
+        catch (ArgumentOutOfRangeException) {
+            // The event would end after year 9999.
+            return DateTimeOffset.MaxValue;
+        }
     }
 
     private string FormatDate(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private string FormatDateLabel(DateOnly date) => date.ToString("dddd, MMMM d, yyyy", _culture);
-
-    private IEnumerable<string> GetWeekdayLabels() {
-        var start = StartOfWeek(DisplayDate);
-        for (var i = 0; i < 7; i++) {
-            yield return start.AddDays(i).ToString("ddd", _culture);
-        }
-    }
 
     private string GetAgendaHeaderClass(DateOnly date, DateOnly today) => CssClassBuilder.Create("day-heading")
         .AddClass("today", date == today)
@@ -955,19 +956,23 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         return SlotClicked.InvokeAsync(CreateDateTimeOffset(date, time));
     }
 
-    private Task NextPageAsync() => SetDateAsync(View switch {
-        NTSchedulerView.Month => Date.AddMonths(1),
-        NTSchedulerView.Week => Date.AddDays(7),
-        NTSchedulerView.Day => Date.AddDays(1),
-        _ => Date
-    });
+    private Task MovePageAsync(int direction) {
+        DateTimeOffset date;
+        try {
+            date = View switch {
+                NTSchedulerView.Month => Date.AddMonths(direction),
+                NTSchedulerView.Week => Date.AddDays(7 * direction),
+                NTSchedulerView.Day => Date.AddDays(direction),
+                _ => Date
+            };
+        }
+        catch (ArgumentOutOfRangeException) {
+            // There is no page before year 1 or after year 9999.
+            return Task.CompletedTask;
+        }
 
-    private Task PreviousPageAsync() => SetDateAsync(View switch {
-        NTSchedulerView.Month => Date.AddMonths(-1),
-        NTSchedulerView.Week => Date.AddDays(-7),
-        NTSchedulerView.Day => Date.AddDays(-1),
-        _ => Date
-    });
+        return SetDateAsync(date);
+    }
 
     private async Task OpenDayFromMonthAsync(DateOnly date) {
         _monthDateBeforeDay = Date;
@@ -993,9 +998,11 @@ public partial class NTScheduler<TEventType> where TEventType : NTEvent {
         await ViewChanged.InvokeAsync(view);
     }
 
-    private DateOnly StartOfWeek(DateOnly date) {
-        var diff = (7 + (date.DayOfWeek - StartViewOn)) % 7;
-        return date.AddDays(-diff);
+    // The first and last weeks that DateOnly can hold are cut short, so there the dates start on another weekday instead.
+    private DateOnly[] GetDatesFromStartOfWeek(DateOnly date, int count) {
+        var daysIntoWeek = (7 + (date.DayOfWeek - StartViewOn)) % 7;
+        var start = Math.Clamp(date.DayNumber - daysIntoWeek, 0, DateOnly.MaxValue.DayNumber - count + 1);
+        return [.. Enumerable.Range(start, count).Select(DateOnly.FromDayNumber)];
     }
 
     private DateOnly ToDisplayDate(DateTimeOffset date) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(date, TimeZone).DateTime);

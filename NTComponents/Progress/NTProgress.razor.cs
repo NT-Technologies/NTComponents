@@ -186,7 +186,7 @@ public partial class NTProgress : NTDisposableComponentBase {
     protected override void OnParametersSet() {
         base.OnParametersSet();
 
-        _effectiveMax = Max > 0 ? Max : 100.0;
+        _effectiveMax = Max > 0 && double.IsFinite(Max) ? Max : 100.0;
         if (!IsDeterminate) {
             // Indeterminate indicators never emit these values, so skip formatting them.
             _effectiveProgressValue = 0;
@@ -196,7 +196,9 @@ public partial class NTProgress : NTDisposableComponentBase {
             return;
         }
 
-        _effectiveProgressValue = Math.Clamp(Value.GetValueOrDefault(), 0, _effectiveMax);
+        // Nothing done out of nothing, 0/0, is NaN, which has no place on the bar.
+        var value = Value.GetValueOrDefault();
+        _effectiveProgressValue = double.IsNaN(value) ? 0 : Math.Clamp(value, 0, _effectiveMax);
         _effectiveProgressPercentValue = FormatCssNumber(_effectiveProgressValue / _effectiveMax * 100.0);
         _effectiveProgressPercentage = $"{_effectiveProgressPercentValue}%";
         _effectiveProgressAngle = $"{FormatCssNumber(_effectiveProgressValue / _effectiveMax * 360.0)}deg";

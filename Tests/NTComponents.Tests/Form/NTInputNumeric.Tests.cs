@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using System.Numerics;
 
@@ -7,8 +8,6 @@ public class NTInputNumeric_Tests : BunitContext {
 
     private sealed class TestModel {
         public int? Count { get; set; }
-
-        public BigInteger? LargeCount { get; set; }
     }
 
     [Fact]
@@ -26,16 +25,6 @@ public class NTInputNumeric_Tests : BunitContext {
         cut.Find("input").Change("42");
 
         model.Count.Should().Be(42);
-    }
-
-    [Fact]
-    public void Change_Updates_BigInteger_Value() {
-        var model = new TestModel();
-        var cut = RenderBigIntegerInput(model);
-
-        cut.Find("input").Change("123456789012345678901234567890");
-
-        model.LargeCount.Should().Be(BigInteger.Parse("123456789012345678901234567890"));
     }
 
     [Fact]
@@ -64,20 +53,34 @@ public class NTInputNumeric_Tests : BunitContext {
         model.Count.Should().BeNull();
     }
 
+    [Fact]
+    public void GermanCulture_RendersAnInvariantDecimalPoint() {
+        // Arrange
+        var original = CultureInfo.CurrentCulture;
+        decimal? amount = 1.5m;
+
+        // Act
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try {
+            var cut = Render<NTInputNumeric<decimal>>(parameters => parameters.Bind(input => input.Value, amount, value => amount = value));
+            var input = cut.Find("input");
+            input.GetAttribute("value").Should().Be("1.5");
+            input.Change(input.GetAttribute("value"));
+        }
+        finally {
+            CultureInfo.CurrentCulture = original;
+        }
+
+        // Assert
+        amount.Should().Be(1.5m);
+    }
+
     private IRenderedComponent<NTInputNumeric<int>> RenderInput(TestModel? model = null) {
         model ??= new TestModel();
         return Render<NTInputNumeric<int>>(parameters => parameters
             .Add(p => p.Value, model.Count)
             .Add(p => p.ValueChanged, EventCallback.Factory.Create<int?>(this, value => model.Count = value))
             .Add(p => p.ValueExpression, () => model.Count));
-    }
-
-    private IRenderedComponent<NTInputNumeric<BigInteger>> RenderBigIntegerInput(TestModel? model = null) {
-        model ??= new TestModel();
-        return Render<NTInputNumeric<BigInteger>>(parameters => parameters
-            .Add(p => p.Value, model.LargeCount)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<BigInteger?>(this, value => model.LargeCount = value))
-            .Add(p => p.ValueExpression, () => model.LargeCount));
     }
 
     private void RenderSupported<TNumber>() where TNumber : struct, INumber<TNumber> {

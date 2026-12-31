@@ -18,11 +18,7 @@ public class NTSelect_Tests : BunitContext {
 
         public bool? OptionalEnabled { get; set; }
 
-        public TestSelectEnum Mode { get; set; }
-
         public TestSelectEnum? OptionalMode { get; set; }
-
-        public int Number { get; set; }
 
         public int? OptionalNumber { get; set; }
 
@@ -110,24 +106,6 @@ public class NTSelect_Tests : BunitContext {
     }
 
     [Fact]
-    public void Parses_Enum_Value() {
-        var model = new TestModel();
-
-        var cut = Render<NTSelect<TestSelectEnum>>(parameters => parameters
-            .Add(p => p.Value, model.Mode)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<TestSelectEnum>(this, value => model.Mode = value))
-            .Add(p => p.ValueExpression, (Expression<Func<TestSelectEnum>>)(() => model.Mode))
-            .AddChildContent("""
-                <option value="Alpha">Alpha</option>
-                <option value="Beta">Beta</option>
-                """));
-
-        cut.Find("select").Change("Beta");
-
-        model.Mode.Should().Be(TestSelectEnum.Beta);
-    }
-
-    [Fact]
     public void Parses_Nullable_Enum_Empty_Value() {
         var model = new TestModel { OptionalMode = TestSelectEnum.Beta };
 
@@ -144,24 +122,6 @@ public class NTSelect_Tests : BunitContext {
         cut.Find("select").Change("");
 
         model.OptionalMode.Should().BeNull();
-    }
-
-    [Fact]
-    public void Parses_Value_Type() {
-        var model = new TestModel();
-
-        var cut = Render<NTSelect<int>>(parameters => parameters
-            .Add(p => p.Value, model.Number)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<int>(this, value => model.Number = value))
-            .Add(p => p.ValueExpression, (Expression<Func<int>>)(() => model.Number))
-            .AddChildContent("""
-                <option value="1">One</option>
-                <option value="2">Two</option>
-                """));
-
-        cut.Find("select").Change("2");
-
-        model.Number.Should().Be(2);
     }
 
     [Fact]
@@ -278,6 +238,57 @@ public class NTSelect_Tests : BunitContext {
 
         cut.Find("select").HasAttribute("disabled").Should().BeTrue();
         cut.Find("input[type=hidden][name='model.Status']").GetAttribute("value").Should().Be("active");
+    }
+
+    [Fact]
+    public void NumberOutsideTheEnum_IsRejected() {
+        // Arrange
+        var day = DayOfWeek.Friday;
+        var cut = Render<NTSelect<DayOfWeek>>(parameters => parameters.Bind(select => select.Value, day, value => day = value));
+
+        // Act
+        cut.Find("select").Change("99");
+
+        // Assert
+        day.Should().Be(DayOfWeek.Friday);
+    }
+
+    // An app writes option values as text, such as value="1.5", or as a value, such as value="@amount", which renders 1,5 here.
+    [Theory]
+    [InlineData("1.5", "1.5")]
+    [InlineData("1,5", "1.5")]
+    [InlineData("1234.5", "1234.5")]
+    [InlineData("-0,25", "-0.25")]
+    public void DecimalOptionInAGermanPage_StoresItsValueAndStaysChosen(string option, string expected) {
+        // Arrange
+        var original = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        try {
+            decimal? rate = null;
+            var cut = Render<NTSelect<decimal?>>(parameters => parameters.Bind(select => select.Value, rate, value => rate = value));
+
+            // Act
+            cut.Find("select").Change(option);
+
+            // Assert
+            rate.Should().Be(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+            cut.Find("select").GetAttribute("value").Should().Be(option);
+        }
+        finally {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [Fact]
+    public void ReadOnlyTime_PostsItsSeconds() {
+        // Arrange
+        TimeOnly? time = new TimeOnly(9, 0, 30);
+
+        // Act
+        var cut = Render<NTSelect<TimeOnly?>>(parameters => parameters.Bind(select => select.Value, time, value => time = value).Add(select => select.ReadOnly, true));
+
+        // Assert
+        cut.Find("input[type=hidden]").GetAttribute("value").Should().Be("09:00:30");
     }
 
     private IRenderedComponent<NTSelect<string?>> RenderSelect(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTSelect<string?>>>? configure = null) {

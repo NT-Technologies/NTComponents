@@ -77,6 +77,11 @@ jobs:
             framework: net11.0
             install-playwright: true
             install-wasm-workloads: true
+          - name: property-net10
+            project: Tests/NTComponents.PropertyTests/NTComponents.PropertyTests.csproj
+            framework: net10.0
+            install-playwright: false
+            install-wasm-workloads: true
           - name: analyzers-net10
             project: Tests/NTComponents.Analyzers.Tests/NTComponents.Analyzers.Tests.csproj
             framework: net10.0
@@ -240,7 +245,7 @@ jobs:
 
       - name: Post coverage summary to PR
         if: github.event_name == 'pull_request'
-        uses: 5monkeys/cobertura-action@v14
+        uses: 5monkeys/cobertura-action@ee5787cc56634acddedc51f21c7947985531e6eb # v14
         with:
           path: ./TestResults/coverage.cobertura.xml
           minimum_coverage: ${{ env.COVERAGE_THRESHOLD }}

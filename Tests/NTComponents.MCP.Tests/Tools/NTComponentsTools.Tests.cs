@@ -30,7 +30,7 @@ public class NTComponentsTools_Tests {
 
         page.Items.Should().NotBeEmpty().And.HaveCountLessThanOrEqualTo(5);
         page.Items.Should().OnlyContain(component => component.Name.StartsWith("NT", StringComparison.Ordinal) && component.Folder == "Buttons");
-        page.Items.Should().OnlyContain(component => component.DocumentationUrl.StartsWith("https://ntcomponents.nttechnologies.dev/components/", StringComparison.Ordinal));
+        page.Items.Should().OnlyContain(component => component.DocumentationUrl!.StartsWith("https://ntcomponents.nttechnologies.dev/components/", StringComparison.Ordinal));
         page.TotalCount.Should().BeGreaterThanOrEqualTo(page.Items.Count);
     }
 

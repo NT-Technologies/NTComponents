@@ -44,8 +44,10 @@ internal static partial class MaterialThemeCssConverter {
 
         var properties = new List<KeyValuePair<string, string>>();
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match match in CustomPropertyRegex().Matches(sourceFile.Content)) {
-            var convertedName = ConvertPropertyName(match.Groups["name"].Value);
+        var declarations = CustomPropertyRegex().Matches(sourceFile.Content);
+        var sourceNames = declarations.Select(match => match.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
+        foreach (Match match in declarations) {
+            var convertedName = ConvertPropertyName(match.Groups["name"].Value, sourceNames);
             if (convertedName is null) {
                 continue;
             }
@@ -77,7 +79,7 @@ internal static partial class MaterialThemeCssConverter {
         };
     }
 
-    private static string? ConvertPropertyName(string name) {
+    private static string? ConvertPropertyName(string name, HashSet<string> sourceNames) {
         if (name.StartsWith(SystemColorPrefix, StringComparison.Ordinal)) {
             return $"--nt-color-{name[SystemColorPrefix.Length..]}";
         }
@@ -86,20 +88,25 @@ internal static partial class MaterialThemeCssConverter {
             return null;
         }
 
-        var extendedName = name[ExtendedColorPrefix.Length..];
-        return ConvertExtendedPropertyName(extendedName, "-on-color-container", "on-", "-container")
-            ?? ConvertExtendedPropertyName(extendedName, "-color-container", string.Empty, "-container")
-            ?? ConvertExtendedPropertyName(extendedName, "-on-color", "on-", string.Empty)
-            ?? ConvertExtendedPropertyName(extendedName, "-color", string.Empty, string.Empty);
+        return ConvertExtendedPropertyName(name, "-color-container", "-container", sourceNames)
+            ?? ConvertExtendedPropertyName(name, "-color", string.Empty, sourceNames);
     }
 
-    private static string? ConvertExtendedPropertyName(string name, string suffix, string prefix, string outputSuffix) => name.EndsWith(suffix, StringComparison.Ordinal) && name.Length > suffix.Length
-        ? $"--nt-color-{prefix}{name[..^suffix.Length]}{outputSuffix}"
-        : null;
+    private static string? ConvertExtendedPropertyName(string name, string suffix, string outputSuffix, HashSet<string> sourceNames) {
+        const string on = "-on";
+        if (!name.EndsWith(suffix, StringComparison.Ordinal) || name.Length <= ExtendedColorPrefix.Length + suffix.Length) {
+            return null;
+        }
+
+        // "add-on-color" is the text color of "add", unless the file also has a text color for a color named "add-on".
+        var color = name[ExtendedColorPrefix.Length..^suffix.Length];
+        var isTextColor = color.EndsWith(on, StringComparison.Ordinal) && !sourceNames.Contains($"{ExtendedColorPrefix}{color}-on-color");
+        return isTextColor ? $"--nt-color-on-{color[..^on.Length]}{outputSuffix}" : $"--nt-color-{color}{outputSuffix}";
+    }
 
     private static Regex SelectorRegex(string selector) => new($"(?:^|}})\\s*{Regex.Escape(selector)}\\s*{{", RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"(?<name>--[a-zA-Z0-9_-]+)\s*:\s*(?<value>[^;{}]+);", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?<name>--[a-zA-Z0-9_-]+)\s*:\s*(?<value>[^;{}]+)(?:;|(?=\}))", RegexOptions.CultureInvariant)]
     private static partial Regex CustomPropertyRegex();
 
     private sealed record ThemeDefinition(string FileName, string Selector, string ColorScheme);

@@ -144,8 +144,15 @@ public class NTInputCurrency : NTInputNumeric<decimal> {
             return value;
         }
 
-        if (string.IsNullOrEmpty(_currencySymbol) || value.StartsWith(_currencySymbol, StringComparison.Ordinal)) {
+        var symbolIndex = value.IndexOf(_currencySymbol, StringComparison.Ordinal);
+        if (symbolIndex >= 0 && !value.AsSpan(0, symbolIndex).ContainsAnyInRange('0', '9')) {
+            // The symbol is already before the digits, possibly after a sign, as in -$5.00.
             return LimitFractionalDigits(value);
+        }
+
+        if (symbolIndex > 0) {
+            // The culture shows the symbol after the amount, as in 5,00 €.
+            value = value.Remove(symbolIndex, _currencySymbol.Length).TrimEnd();
         }
 
         return LimitFractionalDigits($"{_currencySymbol}{value}");
@@ -174,17 +181,25 @@ public class NTInputCurrency : NTInputNumeric<decimal> {
         }
 
         var decimalSeparatorIndex = value.IndexOf(decimalSeparator, StringComparison.Ordinal);
+        var symbolIndex = value.IndexOf(_currencySymbol, StringComparison.Ordinal);
+        var symbolEnd = symbolIndex + _currencySymbol.Length;
+        if (symbolIndex >= 0 && decimalSeparatorIndex >= symbolIndex && decimalSeparatorIndex < symbolEnd) {
+            // The separator belongs to a symbol such as kr.
+            decimalSeparatorIndex = value.IndexOf(decimalSeparator, symbolEnd, StringComparison.Ordinal);
+        }
+
         if (decimalSeparatorIndex < 0) {
             return value;
         }
 
-        if (_currencyDecimalDigits <= 0) {
-            return value[..decimalSeparatorIndex];
+        var maximumLength = _currencyDecimalDigits <= 0 ? decimalSeparatorIndex : decimalSeparatorIndex + decimalSeparator.Length + _currencyDecimalDigits;
+        if (value.Length <= maximumLength) {
+            return value;
         }
 
-        var fractionalStartIndex = decimalSeparatorIndex + decimalSeparator.Length;
-        var maximumLength = fractionalStartIndex + _currencyDecimalDigits;
-        return value.Length <= maximumLength ? value : value[..maximumLength];
+        // A negative amount can end in its sign, as in (5.00) and 5.00-.
+        var last = value.TrimEnd()[^1];
+        return last is '-' or '\u2212' or ')' ? $"{value[..maximumLength]}{last}" : value[..maximumLength];
     }
 
     private static string ResolveCurrencySymbol(CultureInfo cultureInfo, string currencyCode) {

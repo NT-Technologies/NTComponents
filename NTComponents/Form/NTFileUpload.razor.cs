@@ -450,8 +450,6 @@ public partial class NTFileUpload {
 
         public long BytesRead { get; set; }
 
-        public string Id { get; } = $"{browserFile.Name}:{browserFile.Size}:{browserFile.LastModified.UtcTicks}";
-
         public string Name { get; } = browserFile.Name;
 
         public bool IsIndeterminate { get; set; }

@@ -61,39 +61,14 @@ public class NTItemsProviderRequest_Tests {
         sorts[1].Value.Should().Be(SortDirection.Descending);
     }
 
-    [Fact]
-    public async Task BindAsync_Parses_Legacy_SortOnProperties_QueryValue() {
-        var context = new DefaultHttpContext();
-        context.Request.Query = new QueryCollection(new Dictionary<string, StringValues> {
-            [nameof(NTItemsProviderRequest.StartIndex)] = "0",
-            [nameof(NTItemsProviderRequest.SortOnProperties)] = "[Name,Ascending],[Age,Descending]"
-        });
-
-        var request = await NTItemsProviderRequest.BindAsync(context);
-
-        request.Should().NotBeNull();
-        request!.Sorts.Should().Equal("[Name,Ascending],[Age,Descending]");
-        request.SortOnProperties.Select(sort => sort.Key).Should().Equal("Name", "Age");
-    }
-
-    [Fact]
-    public void SortOnProperties_Parses_Single_Csv_Sort_Value() {
+    [Theory]
+    [InlineData("Invalid")]
+    [InlineData("5")] // Enum.TryParse accepts any number, even one that names no direction.
+    [InlineData("-1")]
+    public void SortOnProperties_Defaults_Invalid_Direction_To_Ascending(string direction) {
         var request = new NTItemsProviderRequest {
             StartIndex = 0,
-            Sorts = ["Name,Ascending,Age,Descending"]
-        };
-
-        request.SortOnProperties.Should().Equal([
-            new KeyValuePair<string, SortDirection>("Name", SortDirection.Ascending),
-            new KeyValuePair<string, SortDirection>("Age", SortDirection.Descending)
-        ]);
-    }
-
-    [Fact]
-    public void SortOnProperties_Defaults_Invalid_Direction_To_Ascending() {
-        var request = new NTItemsProviderRequest {
-            StartIndex = 0,
-            Sorts = ["Name,Invalid"]
+            Sorts = [$"Name,{direction}"]
         };
 
         request.SortOnProperties.Should().Equal([

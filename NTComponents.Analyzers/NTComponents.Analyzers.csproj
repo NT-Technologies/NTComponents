@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="NTComponents.Analyzers.Tests" />
+    <InternalsVisibleTo Include="NTComponents.PropertyTests" />
   </ItemGroup>
 
   <ItemGroup>

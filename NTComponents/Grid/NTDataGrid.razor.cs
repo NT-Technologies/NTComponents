@@ -250,6 +250,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
     public IEqualityComparer<TItem>? ItemComparer { get; set; }
 
     /// <summary>Persists page size in the URL and enables page-size links during static SSR. Disabled by default for compatibility.</summary>
+    /// <remarks>A size in the URL is used only when it is <see cref="PageSize" /> or one of <see cref="PageSizeOptions" />, or 10 when <see cref="PageSize" /> is not set.</remarks>
     [Parameter]
     public bool PersistPageSizeInQuery { get; set; }
 
@@ -1036,7 +1037,8 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             _currentPageIndex = Math.Max(1, pageNumber) - 1;
         }
 
-        if (PersistPageSizeInQuery && query.TryGetValue(GetQueryName("pageSize"), out var pageSizeValue) && int.TryParse(pageSizeValue, out var pageSize) && pageSize > 0) {
+        // Anyone can write the URL, and every row of a page is rendered while it loads, so only a size the grid offers counts.
+        if (PersistPageSizeInQuery && query.TryGetValue(GetQueryName("pageSize"), out var pageSizeValue) && int.TryParse(pageSizeValue, out var pageSize) && GetResolvedPageSizeOptions().Contains(pageSize)) {
             _currentPageSize = pageSize;
         }
 
@@ -1075,7 +1077,7 @@ public partial class NTDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedM
             .Select(split => new NTSortDescriptor(split[0], split.Length > 1 && split[1].Equals("desc", StringComparison.OrdinalIgnoreCase) ? SortDirection.Descending : SortDirection.Ascending))
             .ToArray();
 
-    private IReadOnlyList<NTSortDescriptor> NormalizeSorts(IEnumerable<NTSortDescriptor> sorts) => AllowMultiSort ? sorts.ToArray() : sorts.Take(1).ToArray();
+    private IReadOnlyList<NTSortDescriptor> NormalizeSorts(IEnumerable<NTSortDescriptor> sorts) => sorts.DistinctBy(sort => sort.PropertyName).Take(AllowMultiSort ? int.MaxValue : 1).ToArray();
 
     private static string SerializeSorts(IReadOnlyList<NTSortDescriptor> sorts) =>
         string.Join(",", sorts.Select(sort => $"{sort.PropertyName}:{(sort.Direction == SortDirection.Descending ? "desc" : "asc")}"));

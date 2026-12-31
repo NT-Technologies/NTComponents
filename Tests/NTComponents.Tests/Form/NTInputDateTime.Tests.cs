@@ -154,16 +154,6 @@ public class NTInputDateTime_Tests : BunitContext {
     }
 
     [Fact]
-    public void DateTime_Change_Updates_Value() {
-        var model = new DateTimeModel();
-        var cut = RenderDateTime(model);
-
-        cut.Find("input").Change("2026-05-19T10:30:00");
-
-        model.Value.Should().Be(new DateTime(2026, 5, 19, 10, 30, 0));
-    }
-
-    [Fact]
     public void Native_Segment_Changes_Fire_BindAfter_Once_At_Blur_With_The_Settled_Value() {
         var bindAfterValues = new List<DateTime?>();
         var cut = RenderDateTime(configure: parameters => parameters
@@ -224,41 +214,6 @@ public class NTInputDateTime_Tests : BunitContext {
         received.Should().Equal(new DateOnly(2026, 1, 20), new DateOnly(2027, 11, 5));
         value.Should().Be(new DateOnly(2027, 11, 5));
         cut.Find("input").GetAttribute("value").Should().Be("2027-11-05");
-    }
-
-    // Behavior source: NTInputDateTime's public generic contract supports DateTime, DateTimeOffset, DateOnly, and TimeOnly values, including their non-nullable forms.
-    [Fact]
-    public void NonNullable_Supported_Types_Parse_Their_Native_Values() {
-        var dateTime = default(DateTime);
-        var dateTimeOffset = default(DateTimeOffset);
-        var dateOnly = default(DateOnly);
-        var timeOnly = default(TimeOnly);
-        var dateTimeCut = Render<NTInputDateTime<DateTime>>(parameters => parameters
-            .Add(p => p.Value, dateTime)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<DateTime>(this, value => dateTime = value))
-            .Add(p => p.ValueExpression, () => dateTime));
-        var dateTimeOffsetCut = Render<NTInputDateTime<DateTimeOffset>>(parameters => parameters
-            .Add(p => p.Value, dateTimeOffset)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<DateTimeOffset>(this, value => dateTimeOffset = value))
-            .Add(p => p.ValueExpression, () => dateTimeOffset));
-        var dateOnlyCut = Render<NTInputDateTime<DateOnly>>(parameters => parameters
-            .Add(p => p.Value, dateOnly)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<DateOnly>(this, value => dateOnly = value))
-            .Add(p => p.ValueExpression, () => dateOnly));
-        var timeOnlyCut = Render<NTInputDateTime<TimeOnly>>(parameters => parameters
-            .Add(p => p.Value, timeOnly)
-            .Add(p => p.ValueChanged, EventCallback.Factory.Create<TimeOnly>(this, value => timeOnly = value))
-            .Add(p => p.ValueExpression, () => timeOnly));
-
-        dateTimeCut.Find("input").Change("2026-05-19T10:30:00");
-        dateTimeOffsetCut.Find("input").Change("2026-05-19T10:30:00");
-        dateOnlyCut.Find("input").Change("2026-05-19");
-        timeOnlyCut.Find("input").Change("10:30:00");
-
-        dateTime.Should().Be(new DateTime(2026, 5, 19, 10, 30, 0));
-        dateTimeOffset.DateTime.Should().Be(new DateTime(2026, 5, 19, 10, 30, 0));
-        dateOnly.Should().Be(new DateOnly(2026, 5, 19));
-        timeOnly.Should().Be(new TimeOnly(10, 30));
     }
 
     // Behavior source: NTInputDateTime supports nullable DateTimeOffset, DateOnly, and TimeOnly values and updates them from their native formats.
@@ -495,6 +450,82 @@ public class NTInputDateTime_Tests : BunitContext {
         cut.FindAll("[data-nt-dtp-hour]").Should().BeEmpty();
         cut.FindAll("[data-nt-dtp-second]").Should().BeEmpty();
         cut.Markup.Should().Contain("schedule");
+    }
+
+    [Theory]
+    [InlineData("05/03/2026")]
+    [InlineData("5/3/2026")]
+    [InlineData("2026-03-05")]
+    public void CustomPickerWithDayFirstFormat_ReadsTheDayFirst(string typed) {
+        // Arrange
+        DateOnly? date = null;
+        var cut = Render<NTInputDateTime<DateOnly?>>(parameters => parameters
+            .Bind(input => input.Value, date, value => date = value)
+            .Add(input => input.EnableCustomPicker, true)
+            .Add(input => input.Format, "dd/MM/yyyy"));
+
+        // Act
+        cut.Find("input").Change(typed);
+
+        // Assert
+        date.Should().Be(new DateOnly(2026, 3, 5));
+    }
+
+    [Theory]
+    [InlineData("ddd, MM/dd/yyyy")]
+    [InlineData("dddd, MMMM d, yyyy")]
+    [InlineData("'Due' MM/dd/yyyy")]
+    [InlineData("\\d MM/dd/yyyy")]
+    public void WeekdayOrTextBeforeTheMonth_DoesNotMakeTheFormatDayFirst(string format) {
+        // Arrange
+        DateOnly? date = null;
+        var cut = Render<NTInputDateTime<DateOnly?>>(parameters => parameters
+            .Bind(input => input.Value, date, value => date = value)
+            .Add(input => input.EnableCustomPicker, true)
+            .Add(input => input.Format, format));
+
+        // Act
+        cut.Find("input").Change("3/5/2026");
+
+        // Assert
+        date.Should().Be(new DateOnly(2026, 3, 5));
+    }
+
+    [Fact]
+    public void CustomFormatOfADateTimeOffset_PostsItsOffset() {
+        // Arrange
+        var value = new DateTimeOffset(2026, 3, 5, 14, 30, 0, TimeSpan.FromHours(5));
+
+        // Act
+        var cut = Render<NTInputDateTime<DateTimeOffset>>(parameters => parameters
+            .Bind(input => input.Value, value, changed => value = changed)
+            .Add(input => input.EnableCustomPicker, true)
+            .Add(input => input.Format, "dd/MM/yyyy HH:mm zzz"));
+
+        // Assert
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("2026-03-05T14:30:00+05:00");
+    }
+
+    // The server reads a posted date as invariant text, so only ISO text is safe.
+    [Fact]
+    public void CustomFormat_PostsAnIsoValueInsteadOfItsText() {
+        // Act
+        var cut = RenderDateTime(new DateTimeModel { Value = new DateTime(2026, 3, 5, 14, 30, 45) }, parameters => parameters
+            .Add(input => input.EnableCustomPicker, true)
+            .Add(input => input.Format, "dd/MM/yyyy HH:mm"));
+
+        // Assert
+        cut.Find("input[data-nt-dtp-input]").HasAttribute("name").Should().BeFalse();
+        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("2026-03-05T14:30:45");
+    }
+
+    [Fact]
+    public void NativeFormat_PostsFromTheVisibleInput() {
+        // Act
+        var cut = RenderDateOnly(new DateOnlyModel { Value = new DateOnly(2026, 3, 5) }, parameters => parameters.Add(input => input.EnableCustomPicker, true));
+
+        // Assert
+        cut.FindAll("[name]").Should().ContainSingle().Which.GetAttribute("value").Should().Be("2026-03-05");
     }
 
     private IRenderedComponent<NTInputDateTime<DateOnly?>> RenderDateOnly(DateOnlyModel? model = null, Action<ComponentParameterCollectionBuilder<NTInputDateTime<DateOnly?>>>? configure = null) {

@@ -3,7 +3,6 @@ using Microsoft.JSInterop;
 using NTComponents.Core;
 using NTComponents.Ext;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -218,7 +217,7 @@ public partial class NTCombobox<TValue> : IAsyncDisposable {
         _items = Items ?? [];
         _optionsByFormattedValue.Clear();
         foreach (var option in _items) {
-            _optionsByFormattedValue.TryAdd(FormatOptionValue(option.Value), option.Value);
+            _optionsByFormattedValue.TryAdd(FormPostValue.Format(option.Value), option.Value);
         }
 
         base.OnParametersSet();
@@ -271,19 +270,13 @@ public partial class NTCombobox<TValue> : IAsyncDisposable {
                 index++;
             }
 
-            selectedLabels.Add(index < items.Count ? items[index].Label : FormatOptionValue(selectedValue));
+            selectedLabels.Add(index < items.Count ? items[index].Label : FormPostValue.Format(selectedValue));
         }
 
         return string.Join(SelectedTextSeparator, selectedLabels);
     }
 
     private HashSet<TValue>? BuildSelectedValueSet(IReadOnlyList<TValue> selectedValues) => selectedValues.Count == 0 ? null : new HashSet<TValue>(selectedValues, EffectiveComparer);
-
-    private string FormatOptionValue(TValue value) => value switch {
-        null => string.Empty,
-        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
-        _ => value.ToString() ?? string.Empty
-    };
 
     private static string GetOptionId(string listboxId, int index) => $"{listboxId}-option-{index}";
 
@@ -304,7 +297,7 @@ public partial class NTCombobox<TValue> : IAsyncDisposable {
     private bool ShouldRenderFormValueElement => UsesFormValueElement && !FieldDisabled && !string.IsNullOrWhiteSpace(ElementName);
 
     // A JSON array for nt-form-value's data-values; built by hand because reflection-based serialization is not trim-safe.
-    private string FormatFormPostValues(IReadOnlyList<TValue> selectedValues) => $"[{string.Join(",", selectedValues.Select(value => $"\"{JsonEncodedText.Encode(FormatOptionValue(value))}\""))}]";
+    private string FormatFormPostValues(IReadOnlyList<TValue> selectedValues) => $"[{string.Join(",", selectedValues.Select(value => $"\"{JsonEncodedText.Encode(FormPostValue.Format(value))}\""))}]";
 }
 
 /// <summary>

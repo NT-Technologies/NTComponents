@@ -409,6 +409,24 @@ public class NTFileUpload_Tests : BunitContext {
         cut.Find(".custom-file-progress").TextContent.Should().Be("template.txt|4|Ready");
     }
 
+    [Fact]
+    public void FilesThatLookTheSame_ReplaceTheChosenFile() {
+        // Arrange
+        SetRendererInfo(new RendererInfo("WebAssembly", true));
+        var model = new TestModel();
+        var cut = RenderFileUpload(model, parameters => parameters.Add(upload => upload.MaximumFileCount, 2));
+        var file = InputFileContent.CreateFromText("", "__init__.py", DateTimeOffset.UnixEpoch);
+
+        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("data", "other.txt"));
+
+        // Act
+        cut.FindComponent<InputFile>().UploadFiles(file, file);
+
+        // Assert
+        model.Files.Should().HaveCount(2);
+        cut.FindAll(".nt-file-upload-name").Select(name => name.TextContent).Should().Equal("__init__.py", "__init__.py");
+    }
+
     private IRenderedComponent<NTFileUpload> RenderFileUpload(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTFileUpload>>? configure = null) {
         model ??= new TestModel();
         return Render<NTFileUpload>(parameters => {
