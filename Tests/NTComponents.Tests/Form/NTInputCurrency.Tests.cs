@@ -203,6 +203,17 @@ public class NTInputCurrency_Tests : BunitContext {
         cut.Find("input").GetAttribute("value").Should().Be("-$5.00");
     }
 
+    // The library script reads it when the form is reset. nt-form-value resets itself.
+    [Fact]
+    public void HiddenInput_KeepsTheRenderedValueForAFormReset() {
+        // Act
+        var cut = RenderInputCurrency(new TestModel { Amount = 5m });
+
+        // Assert
+        var stored = cut.Find("nt-form-value[name], input[type=hidden][name]");
+        stored.GetAttribute(stored.NodeName == "NT-FORM-VALUE" ? "value" : "data-nt-default").Should().Be("5");
+    }
+
     [Theory]
     [InlineData("(5.00)", "-5")]
     [InlineData("5.00-", "-5")]

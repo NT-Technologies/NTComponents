@@ -1192,6 +1192,18 @@ function onStaticFormSubmit(event) {
 
 window.addEventListener('submit', onStaticFormSubmit, true);
 
+// Resetting a form puts back the text its fields show, but not the hidden inputs that post their values: a script that sets
+// a hidden input also changes the value the browser resets it to. The rendered value is next to it for that.
+window.addEventListener('reset', event => setTimeout(() => {
+    if (!event.defaultPrevented) {
+        for (const input of Array.from(event.target.elements)) {
+            if (input.type === 'hidden' && input.dataset.ntDefault !== undefined) {
+                input.value = input.dataset.ntDefault;
+            }
+        }
+    }
+}));
+
 function startBlazorComponents(blazor) {
     setupPageScriptElement();
     setupEnhancedNavigation(blazor);

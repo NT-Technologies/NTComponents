@@ -145,7 +145,8 @@
             <input type="hidden"
                    id="@FormPostInputId"
                    name="@ElementName"
-                   value="@FormPostValue" />
+                   value="@FormPostValue"
+                   data-nt-default="@(FormPostValue ?? string.Empty)" />
         }
     }
 }

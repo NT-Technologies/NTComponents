@@ -93,6 +93,24 @@ public class DatePickersStaticSsr_IntegrationTests : IAsyncLifetime {
         await Assertions.Expect(result).ToHaveTextAsync("2026-04-07 at 09:00:30");
     }
 
+    [Fact]
+    public async Task Reset_Form_Posts_The_Date_It_Shows_Again() {
+        ArgumentNullException.ThrowIfNull(_fixture);
+        ArgumentNullException.ThrowIfNull(_page);
+
+        await _page.GotoAsync($"{_fixture.ServerAddress}/formatted-values-ssr-form", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        var date = _page.Locator("#formatted-values-ssr-form-date");
+        await date.FillAsync("7/4/2026");
+        await date.PressAsync("Tab");
+        await Assertions.Expect(date).ToHaveValueAsync("07/04/2026");
+
+        await _page.GetByTestId("formatted-values-ssr-form").EvaluateAsync("form => form.reset()");
+        await Assertions.Expect(date).ToHaveValueAsync("05/03/2026");
+        await _page.GetByRole(AriaRole.Button, new() { Name = "Submit" }).ClickAsync();
+
+        await Assertions.Expect(_page.GetByTestId("formatted-values-ssr-form-result")).ToHaveTextAsync("2026-03-05 at 09:00:30");
+    }
+
     private async Task<ILocator> OpenFormAsync() {
         ArgumentNullException.ThrowIfNull(_fixture);
         ArgumentNullException.ThrowIfNull(_page);
