@@ -28,6 +28,7 @@
 * **scheduler:** events that end at midnight fill the rest of the day, and the first and last months of the calendar no longer throw
 * **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
 * **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
+* **editor:** long runs of backticks or spaces and deeply nested quotes no longer freeze or fail a paste. Code keeps its tabs, backslashes and leading blank lines, and the HTML source view no longer changes images or code
 * **form:** NTFileUpload lists files that look the same
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 * **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value

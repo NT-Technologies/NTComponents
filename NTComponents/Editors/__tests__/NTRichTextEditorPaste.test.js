@@ -149,6 +149,31 @@ describe('NTRichTextEditor paste', () => {
     expect(insertedHtml()).toBe('<h1>Title</h1><p><strong>Bold</strong> and italic</p><ul><li>one</li><li>two</li></ul><p>quoted</p>');
   });
 
+  test('pastes a form whose controls take the place of its own members', () => {
+    // In a browser, <input name=querySelector> makes form.querySelector that input. jsdom has no such lookup, so the test adds it.
+    Object.defineProperty(HTMLFormElement.prototype, 'querySelector', { configurable: true, get: () => document.createElement('input') });
+    try {
+      const element = createEditor(['bold']);
+      editorModule.onLoad(element, null);
+
+      paste(element, { 'text/html': '<form style="color:red"><p>a <b>b</b></p><input name="querySelector"></form>' });
+
+      expect(insertedHtml()).toBe('<p>a <b>b</b></p>');
+    } finally {
+      delete HTMLFormElement.prototype.querySelector;
+    }
+  });
+
+  test('keeps a blank first line of pasted code', () => {
+    const element = createEditor(['codeBlock']);
+    editorModule.onLoad(element, null);
+
+    paste(element, { 'text/plain': '```\n\nx\n```' });
+
+    // The browser drops one line break right after <pre>.
+    expect(insertedHtml()).toBe('<pre>\n\nx</pre>');
+  });
+
   test('reads VS Code copies as their plain text', () => {
     const element = createEditor(['bold']);
     editorModule.onLoad(element, null);

@@ -131,7 +131,7 @@ const richTextEditorToolRegistry: { tools: Map<string, RegisteredTool>; onChange
 };
 const editorState = new WeakMap<HTMLElement, EditorState>();
 const blockNodeTags = new Set<string>(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'PRE', 'TABLE', 'IFRAME']);
-const sourceBlockTags = new Set<string>([...blockNodeTags, 'CAPTION', 'IMG', 'LI', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR']);
+const sourceBlockTags = new Set<string>([...blockNodeTags, 'CAPTION', 'LI', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR']);
 const blockSelector = 'h1, h2, h3, h4, h5, h6, pre, blockquote, table, th, td, iframe, li, p, div';
 const blockLevelSelector = 'h1, h2, h3, h4, h5, h6, pre, blockquote, table, caption, thead, tbody, tfoot, tr, th, td, li, ul, ol, p, div';
 const defaultTableBorderColor = '#94a3b8';
@@ -370,7 +370,8 @@ function updateHtmlSourceView(source: HTMLTextAreaElement): void {
 // The source view shows each embedded image as a short token so base64 data does not bury the markup. Tokens are
 // display-only: reading the source back swaps the original data URLs in, and an unknown token is left as typed.
 const embeddedDataPattern = /data:([\w.+/-]+);base64,([A-Za-z0-9+/=]{64,})/g;
-const embeddedDataTokenPattern = /\[image-data-(\d+)[^\]]*\]/g;
+// The data URL before the token tells it from the same text typed by the user.
+const embeddedDataTokenPattern = /(data:[\w.+/-]+;base64,)\[image-data-(\d+)[^\]]*\]/g;
 
 function writeHtmlSource(source: HTMLTextAreaElement, state: EditorState, html: string): void {
     source.value = formatHtmlSource(html).replace(embeddedDataPattern, (_match, type: string, data: string) => {
@@ -384,7 +385,10 @@ function writeHtmlSource(source: HTMLTextAreaElement, state: EditorState, html: 
 // offer, but formatting the value already had stays. Unedited source is the value as it was, which, like a loaded
 // value, is left alone.
 function readHtmlSource(element: HTMLElement, source: HTMLTextAreaElement, state: EditorState): string {
-    const restoreData = (text: string) => text.replace(embeddedDataTokenPattern, (token, index: string) => state.sourceEmbeddedData[Number(index) - 1] ?? token);
+    const restoreData = (text: string) => text.replace(embeddedDataTokenPattern, (token, prefix: string, index: string) => {
+        const data = state.sourceEmbeddedData[Number(index) - 1];
+        return data === undefined ? token : `${prefix}${data}`;
+    });
     const html = restoreData(source.value);
     if (source.value === state.sourceWrittenValue) {
         return flattenEditorHtml(html);
@@ -796,13 +800,14 @@ const inertDocument = document.implementation.createHTMLDocument('');
 const allowedHtmlTags = new Set(['A', 'B', 'BLOCKQUOTE', 'BR', 'CAPTION', 'CODE', 'DEL', 'DIV', 'EM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'I', 'IFRAME', 'IMG', 'LI', 'OL', 'P', 'PRE', 'S', 'SPAN', 'STRIKE', 'STRONG', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'U', 'UL']);
 const droppedHtmlTags = new Set(['SCRIPT', 'STYLE', 'TEMPLATE']);
 
+// A form's controls can take the place of its own members: <input name=replaceWith> makes form.replaceWith that input. So
+// this uses no member of the element itself. There is one range for all calls, because the browser updates every range on
+// every change to the document, which freezes the page once there are thousands.
+const unwrapRange = document.createRange();
 function unwrapUnsafeElement(element: Element): void {
-    if (droppedHtmlTags.has(element.tagName)) {
-        element.remove();
-        return;
-    }
-
-    element.replaceWith(...toArray(element.childNodes));
+    unwrapRange.selectNodeContents(element);
+    const replacement = droppedHtmlTags.has(element.tagName) ? [] : [unwrapRange.extractContents()];
+    Element.prototype.replaceWith.apply(element, replacement);
 }
 
 function sanitizeDimensionAttribute(value: unknown, allowPercent = false): string {
@@ -925,6 +930,38 @@ function sanitizeHtmlFragment(root: ParentNode): void {
     }
 }
 
+// Parses HTML into a template and sanitizes it, so that reading the result again gives the same content.
+function parseSafeHtml(html: string, prepare?: (root: DocumentFragment) => void): HTMLTemplateElement {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    toArray(template.content.querySelectorAll('form')).forEach(unwrapUnsafeElement);
+    prepare?.(template.content);
+    sanitizeHtmlFragment(template.content);
+    // <p><button><p>x</p></button></p> becomes <p><p>x</p></p>, which reads as three paragraphs, so read it once more.
+    // Text that came out as it went in, as on most key presses, would only give the same content again.
+    if (template.innerHTML !== html) {
+        template.innerHTML = toHtml(template);
+        sanitizeHtmlFragment(template.content);
+    }
+
+    return template;
+}
+
+// The parser drops a line break right after <pre>, so a code block that starts with one needs another to keep it.
+function keepLeadingLineBreaks(root: ParentNode): void {
+    for (const { firstChild } of toArray(root.querySelectorAll('pre'))) {
+        if (firstChild?.nodeType === Node.TEXT_NODE && firstChild.nodeValue?.startsWith('\n')) {
+            firstChild.nodeValue = `\n${firstChild.nodeValue}`;
+        }
+    }
+}
+
+// Writes a template that is not used afterwards as HTML that reads back the same.
+function toHtml(template: HTMLTemplateElement): string {
+    keepLeadingLineBreaks(template.content);
+    return template.innerHTML;
+}
+
 // Converts pasted markdown (or plain text) to editor HTML. It covers what the editor can hold: headings, paragraphs,
 // lists, quotes, fenced code, GFM tables, emphasis, strikethrough, code spans, links, and images. Raw HTML in the text
 // stays text. Single line breaks are kept, as plain text pastes expect. The caller sanitizes the result.
@@ -932,22 +969,38 @@ function sanitizeHtmlFragment(root: ParentNode): void {
 const listItemPattern = /^( *)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
 // A backtick fence cannot carry backticks after it, so ```code``` on one line stays a code span.
 const fencePattern = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
-const headingPattern = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
+const headingPattern = /^ {0,3}(#{1,6})[ \t]+(.*)$/s;
 const quotePattern = /^ {0,3}>/;
 const thematicBreakPattern = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
-const tableDelimiterPattern = /^ *\|? *:?-+:? *(?:\| *:?-+:? *)*\|? *$/;
+// For a trimmed line: two runs of spaces side by side would take cubic time on a long line of spaces.
+const tableDelimiterPattern = /^\|? *:?-+:? *(?:\| *:?-+:? *)*\|?$/;
 
 function markdownToHtml(markdown: string): string {
     const lines = markdown
         .replace(/[\uE000\uE001]/g, '')
         .replace(/\r\n?/g, '\n')
-        .split('\n')
-        .map((line) => line.replace(/^\t+/, (tabs) => '    '.repeat(tabs.length)));
+        .split('\n');
     return renderBlocks(lines);
 }
 
+// A tab indents by four columns. Only fenced code keeps its lines as they are.
+function expandIndent(line: string): string {
+    return line.replace(/^[ \t]+/, (indent) => indent.replaceAll('\t', '    '));
+}
+
 function indentOf(line: string): number {
-    return line.length - line.trimStart().length;
+    const expanded = expandIndent(line);
+    return expanded.length - expanded.trimStart().length;
+}
+
+// Removes up to this many columns of indentation, keeping the tabs after them.
+function removeIndent(line: string, columns: number): string {
+    let index = 0;
+    while (columns > 0 && (line[index] === ' ' || line[index] === '\t')) {
+        columns -= line[index++] === '\t' ? 4 : 1;
+    }
+
+    return ' '.repeat(Math.max(0, -columns)) + line.slice(index);
 }
 
 function nextContentIndex(lines: string[], index: number): number {
@@ -959,20 +1012,30 @@ function nextContentIndex(lines: string[], index: number): number {
 }
 
 function isTableStart(line: string, nextLine: string | undefined): boolean {
-    return line.includes('|') && nextLine !== undefined && nextLine.includes('-') && tableDelimiterPattern.test(nextLine);
+    return line.includes('|') && nextLine !== undefined && nextLine.includes('-') && tableDelimiterPattern.test(nextLine.trim());
 }
 
 function isBlockStart(lines: string[], index: number): boolean {
-    const line = lines[index];
+    const line = expandIndent(lines[index]);
     return [fencePattern, headingPattern, quotePattern, thematicBreakPattern, listItemPattern].some((pattern) => pattern.test(line))
         || isTableStart(line, lines[index + 1]);
 }
 
-function renderBlocks(lines: string[]): string {
+// Takes the closing marks off a heading such as "# a #". One pattern for the whole line would try every way to split its
+// spaces, which freezes the page on a long run of them.
+function removeClosingMarks(heading: string): string {
+    const text = heading.replace(/(?<!#)#+$/, '');
+    return /[ \t]$/.test(text) ? text.trimEnd() : heading;
+}
+
+// Deeper quotes and lists stay text: each level nests a call, and people do not write them by hand.
+const maxMarkdownDepth = 50;
+
+function renderBlocks(lines: string[], depth = 0): string {
     const html: string[] = [];
     let index = 0;
     while (index < lines.length) {
-        const line = lines[index];
+        const line = expandIndent(lines[index]);
         let match: RegExpMatchArray | null;
 
         if (!line.trim() || thematicBreakPattern.test(line)) {
@@ -984,18 +1047,18 @@ function renderBlocks(lines: string[]): string {
                 code.push(lines[index]);
             }
 
-            html.push(`<pre>${escapeHtml(code.join('\n'))}</pre>`);
+            html.push(`<pre>${code[0] === '' ? '\n' : ''}${escapeHtml(code.join('\n'))}</pre>`);
             index++;
         } else if ((match = line.match(headingPattern))) {
-            html.push(`<h${match[1].length}>${renderInline(match[2])}</h${match[1].length}>`);
+            html.push(`<h${match[1].length}>${renderInline(removeClosingMarks(match[2].trim()))}</h${match[1].length}>`);
             index++;
-        } else if (quotePattern.test(line)) {
+        } else if (depth < maxMarkdownDepth && quotePattern.test(line)) {
             const quoted: string[] = [];
             for (; index < lines.length && quotePattern.test(lines[index]); index++) {
                 quoted.push(lines[index].replace(/^ {0,3}> ?/, ''));
             }
 
-            html.push(`<blockquote>${renderBlocks(quoted)}</blockquote>`);
+            html.push(`<blockquote>${renderBlocks(quoted, depth + 1)}</blockquote>`);
         } else if (isTableStart(line, lines[index + 1])) {
             const rows: string[] = [];
             for (index += 2; index < lines.length && lines[index].includes('|') && lines[index].trim(); index++) {
@@ -1004,8 +1067,8 @@ function renderBlocks(lines: string[]): string {
 
             const body = rows.length ? `<tbody>${rows.join('')}</tbody>` : '';
             html.push(`<table><thead>${renderTableRow(line, 'th')}</thead>${body}</table>`);
-        } else if (listItemPattern.test(line)) {
-            index = renderList(lines, index, html);
+        } else if (depth < maxMarkdownDepth && listItemPattern.test(line)) {
+            index = renderList(lines, index, html, depth);
         } else {
             const paragraph: string[] = [];
             for (; index < lines.length && lines[index].trim() && (!paragraph.length || !isBlockStart(lines, index)); index++) {
@@ -1020,13 +1083,13 @@ function renderBlocks(lines: string[]): string {
 }
 
 // Renders the list that starts at lines[start] and returns the index of the first line after it.
-function renderList(lines: string[], start: number, html: string[]): number {
+function renderList(lines: string[], start: number, html: string[], depth: number): number {
     const isOrdered = (marker: string): boolean => /\d/.test(marker);
-    const first = lines[start].match(listItemPattern)!;
+    const first = expandIndent(lines[start]).match(listItemPattern)!;
     const indent = first[1].length;
     const ordered = isOrdered(first[2]);
     const matchSibling = (line: string | undefined): RegExpMatchArray | null => {
-        const match = line?.match(listItemPattern) ?? null;
+        const match = line === undefined ? null : expandIndent(line).match(listItemPattern);
         return match && match[1].length === indent && isOrdered(match[2]) === ordered ? match : null;
     };
 
@@ -1038,17 +1101,21 @@ function renderList(lines: string[], start: number, html: string[]): number {
         const body = [match[3]];
         // The item holds the lines indented under it, and blank lines only when such a line follows them.
         for (index++; index < lines.length; index++) {
-            const line = lines[index];
-            const next = line.trim() ? line : lines[nextContentIndex(lines, index)];
-            if (next === undefined || indentOf(next) <= indent) {
+            const contentIndex = nextContentIndex(lines, index);
+            if (contentIndex === lines.length || indentOf(lines[contentIndex]) <= indent) {
                 break;
             }
 
-            body.push(line.slice(Math.min(contentIndent, indentOf(line))));
+            // Taking the blank lines together looks for their next line once rather than once for each of them.
+            for (const line of lines.slice(index, contentIndex + 1)) {
+                body.push(removeIndent(line, contentIndent));
+            }
+
+            index = contentIndex;
         }
 
         // The item's first paragraph sits directly in the <li>, as the editor writes list items.
-        items.push(`<li>${renderBlocks(body).replace(/^<p>([\s\S]*?)<\/p>/, '$1')}</li>`);
+        items.push(`<li>${renderBlocks(body, depth + 1).replace(/^<p>([\s\S]*?)<\/p>/, '$1')}</li>`);
         const after = nextContentIndex(lines, index);
         if (matchSibling(lines[after])) {
             index = after;
@@ -1073,8 +1140,9 @@ function renderInline(text: string): string {
     const title = (value: string | undefined): string => value ? ` title="${value}"` : '';
 
     return restore(escapeHtml(text
-        .replace(/\\([!-/:-@[-`{-~])/g, (_, character: string) => hold(escapeHtml(character)))
-        .replace(/(`+)(.*?[^`])\1(?!`)/g, (_, _fence: string, code: string) => hold(`<code>${escapeHtml(code.trim())}</code>`)))
+        // Escapes and code spans are read together from left to right, because a backslash inside code is a backslash. A run
+        // of backticks only closes a run of the same length, and one that closes nothing is skipped whole.
+        .replace(/\\([!-/:-@[-`{-~])|(`+)(?!`)(.*?[^`])\2(?!`)|`+/g, (text, character: string | undefined, _fence: string, code: string | undefined) => character ? hold(escapeHtml(character)) : code ? hold(`<code>${escapeHtml(code.trim())}</code>`) : text))
         .replace(/!\[([^\]]*)\]\(\s*(\S+?)(?:\s+&quot;(.*?)&quot;)?\s*\)/g, (_, alt: string, src: string, imageTitle?: string) => hold(`<img src="${src}" alt="${alt}"${title(imageTitle)}>`))
         .replace(/\[([^\]]+)\]\(\s*(\S+?)(?:\s+&quot;(.*?)&quot;)?\s*\)/g, (_, label: string, href: string, linkTitle?: string) => `${hold(`<a href="${href}"${title(linkTitle)}>`)}${label}${hold('</a>')}`)
         .replace(/&lt;((?:https?|mailto):[^\s<>]+?)&gt;/g, (_, url: string) => hold(`<a href="${url}">${url}</a>`))
@@ -1280,10 +1348,7 @@ function getPastedHtml(data: DataTransfer): string | null {
 
 // Sanitizes HTML from outside the editor and keeps only the formatting the rules allow.
 function cleanIncomingHtml(html: string, rules: PasteRules): string {
-    const template = document.createElement('template');
-    template.innerHTML = html;
-    convertStyledFormatting(template.content);
-    sanitizeHtmlFragment(template.content);
+    const template = parseSafeHtml(html, convertStyledFormatting);
     restrictHtmlToTools(template.content, rules);
     // Comments are removed as nodes: a pattern over the markup could also match "<!--" inside an attribute value.
     const comments = document.createTreeWalker(template.content, NodeFilter.SHOW_COMMENT);
@@ -1293,7 +1358,7 @@ function cleanIncomingHtml(html: string, rules: PasteRules): string {
     }
 
     commentNodes.forEach((comment) => comment.parentNode?.removeChild(comment));
-    return template.innerHTML;
+    return toHtml(template);
 }
 
 // Inserts pasted or dropped content at the selection.
@@ -1462,10 +1527,7 @@ function toTextBoundary(node: Node, offset: number): { node: Node; offset: numbe
 }
 
 function sanitizeEditorHtml(html: string): string {
-    const template = document.createElement('template');
-    template.innerHTML = html;
-    sanitizeHtmlFragment(template.content);
-    return template.innerHTML;
+    return toHtml(parseSafeHtml(html));
 }
 
 function hasOnlySourceBlocks(parent: ParentNode): boolean {
@@ -1477,9 +1539,7 @@ function hasOnlySourceBlocks(parent: ParentNode): boolean {
 }
 
 function flattenEditorHtml(html: string): string {
-    const template = document.createElement('template');
-    template.innerHTML = html;
-    sanitizeHtmlFragment(template.content);
+    const template = parseSafeHtml(html);
 
     const flattenChildren = (parent: ParentNode, preserveWhitespace = false): void => {
         const preserve = preserveWhitespace || parent instanceof Element && (parent.tagName === 'PRE' || parent.tagName === 'CODE');
@@ -1499,19 +1559,21 @@ function flattenEditorHtml(html: string): string {
     };
 
     flattenChildren(template.content);
-    return template.innerHTML.replace(/\r\n|[\r\n]/g, '&#10;').replace(/\t/g, '&#9;');
+    return toHtml(template).replace(/\r\n|[\r\n]/g, '&#10;').replace(/\t/g, '&#9;');
 }
 
 function formatHtmlSource(html: string): string {
     const template = document.createElement('template');
     template.innerHTML = html;
+    keepLeadingLineBreaks(template.content);
     if (!hasOnlySourceBlocks(template.content)) {
         return template.innerHTML;
     }
 
     const formatElement = (element: Element, depth: number): string => {
         const indent = '  '.repeat(depth);
-        if (!hasOnlySourceBlocks(element)) {
+        // Spaces and line breaks inside <pre> are content.
+        if (element.tagName === 'PRE' || !hasOnlySourceBlocks(element)) {
             return indent + element.outerHTML;
         }
 
@@ -3231,7 +3293,14 @@ function isSurfaceEmpty(surface: HTMLElement): boolean {
 }
 
 function surfaceToValue(surface: HTMLElement): string {
-    return isSurfaceEmpty(surface) ? '' : flattenEditorHtml(surface.innerHTML);
+    if (isSurfaceEmpty(surface)) {
+        return '';
+    }
+
+    // Changing the text of the live surface would move the caret.
+    const copy = inertDocument.importNode(surface, true);
+    keepLeadingLineBreaks(copy);
+    return flattenEditorHtml(copy.innerHTML);
 }
 
 // The value span belongs to Blazor: replacing its text node here would hide every later render from this script.
