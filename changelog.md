@@ -24,6 +24,7 @@
 * **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
 * **buttons:** NTButtonGroup tells an unset or cleared number, enum or other value-type key from an item with the default key, such as 0 or false, so a required selection starts on an item and clearing selects nothing
 * **buttons:** NTButtonGroup starts on its default items. A required selection started on the first item instead, and only the first of several defaults was selected
+* **scheduler:** events that end at midnight fill the rest of the day, and the first and last months of the calendar no longer throw
 * **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
 * **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
 * **form:** NTFileUpload lists files that look the same

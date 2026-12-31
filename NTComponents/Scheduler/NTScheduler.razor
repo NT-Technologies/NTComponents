@@ -26,9 +26,9 @@
     else if (!HideDateControls) {
         <header class="toolbar" inert="@(ConnectionState == NTConnectionState.Connecting)">
             <div class="date-navigation" aria-label="Calendar navigation">
-                <NTIconButton Icon="MaterialIcon.ChevronLeft" AriaLabel="@PreviousButtonAriaLabel" OnClickCallback="@(_ => PreviousPageAsync())" />
+                <NTIconButton Icon="MaterialIcon.ChevronLeft" AriaLabel="@PreviousButtonAriaLabel" OnClickCallback="@(_ => MovePageAsync(-1))" />
                 <NTButton Label="@TodayButtonLabel" Variant="NTButtonVariant.Text" OnClickCallback="@(_ => GoToTodayAsync())" />
-                <NTIconButton Icon="MaterialIcon.ChevronRight" AriaLabel="@NextButtonAriaLabel" OnClickCallback="@(_ => NextPageAsync())" />
+                <NTIconButton Icon="MaterialIcon.ChevronRight" AriaLabel="@NextButtonAriaLabel" OnClickCallback="@(_ => MovePageAsync(1))" />
             </div>
 
             <div class="date-picker">

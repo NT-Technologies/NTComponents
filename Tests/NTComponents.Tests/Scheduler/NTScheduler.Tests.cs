@@ -402,4 +402,74 @@ public class NTScheduler_Tests : BunitContext {
 
         clickedSlot.Should().Be(new DateTimeOffset(2024, 6, 12, 9, 15, 0, TimeSpan.Zero));
     }
+
+    [Fact]
+    public void TimedEventEndingAtMidnight_FillsTheRestOfTheDay() {
+        // Arrange
+        var start = new DateTimeOffset(2024, 6, 12, 22, 0, 0, TimeSpan.Zero);
+
+        // Act
+        var cut = Render<NTScheduler<NTEvent>>(parameters => parameters
+            .Add(p => p.Events, [new NTEvent { Title = "Late shift", EventStart = start, EventEnd = start.AddHours(2) }])
+            .Add(p => p.Date, start)
+            .Add(p => p.View, NTSchedulerView.Day)
+            .Add(p => p.HideDateControls, true)
+            .Add(p => p.TimeZone, TimeZoneInfo.Utc));
+
+        // Assert
+        cut.Find(".event-timed").GetAttribute("style").Should().Contain("--event-start-minute:1320;").And.Contain("--event-end-minute:1440;");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    [InlineData(-9)]
+    public async Task LastDayOfTheCalendar_TakesDropsResizesAndSelections(int utcOffset) {
+        // Arrange
+        var timeZone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(utcOffset), "Test", "Test");
+        var start = new DateTimeOffset(9999, 12, 20, 9, 0, 0, timeZone.BaseUtcOffset);
+        var @event = new NTEvent { Title = "Event", EventStart = start, EventEnd = start.AddDays(2) };
+        NTSchedulerSlotSelectedArgs? selected = null;
+        var cut = Render<NTScheduler<NTEvent>>(parameters => parameters
+            .Add(p => p.Events, [@event])
+            .Add(p => p.Date, start)
+            .Add(p => p.View, NTSchedulerView.Month)
+            .Add(p => p.TimeZone, timeZone)
+            .Add(p => p.HideDateControls, true)
+            .Add(p => p.AllowDraggingEvents, true)
+            .Add(p => p.SlotSelected, args => selected = args));
+        var id = @event.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // Act
+        await cut.InvokeAsync(() => cut.Instance.NotifyEventDroppedAsync(id, "9999-12-31", 600));
+        await cut.InvokeAsync(() => cut.Instance.NotifyEventResizedAsync(id, null, 1440));
+        await cut.InvokeAsync(() => cut.Instance.NotifySlotSelectedAsync("9999-12-31", 600, 1440));
+
+        // Assert
+        @event.EventEnd.Should().Be(DateTimeOffset.MaxValue);
+        @event.EventEnd.Should().BeAfter(@event.EventStart);
+        selected!.End.Should().Be(DateTimeOffset.MaxValue);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(9)]
+    [InlineData(-9)]
+    public void FirstMonthTypedInTheToolbar_IsShownAndHasNoEarlierPage(int utcOffset) {
+        // Arrange
+        var timeZone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(utcOffset), "Test", "Test");
+        SetRendererInfo(new RendererInfo("Server", true));
+        var cut = Render<NTScheduler<NTEvent>>(parameters => parameters
+            .Add(p => p.Events, new List<NTEvent>())
+            .Add(p => p.Date, new DateTimeOffset(2024, 6, 12, 0, 0, 0, TimeSpan.Zero))
+            .Add(p => p.TimeZone, timeZone));
+
+        // Act
+        cut.Find(".date-picker input").Change("0001-01");
+        cut.Find(".date-navigation button").Click();
+
+        // Assert
+        cut.FindAll(".weekday-heading").Select(heading => heading.TextContent).Should().StartWith("Mon", "0001-01-01 was a Monday");
+        cut.FindAll("[data-nt-scheduler-drop-date='0001-01-01']").Should().NotBeEmpty();
+    }
 }
