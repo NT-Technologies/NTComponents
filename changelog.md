@@ -21,6 +21,7 @@
 * **form:** NTInputText phone masks no longer count the mask's own digits, such as the 1 of `+1 (###) ###-####`, as typed
 * **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
 * **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
+* **form:** NTFileUpload lists files that look the same
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 * **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
 * **form:** an NTSelect number option written as `value="1.5"` stores 1.5 in every culture. In German it stored 15. An option written with a group separator, such as `value="1.234"` for 1234 in German, is now 1.234 too; write `value="@amount"` instead
