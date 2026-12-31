@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- SharpFuzz targets, run by Tests/fuzz.cs and fuzz.yml (Tests/AGENTS.md, Property And Fuzz Testing). A console app, not an xUnit project. -->
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="SharpFuzz" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\NTComponents\NTComponents.csproj" />
+		<ProjectReference Include="..\..\NTComponents.MCP\NTComponents.MCP.csproj" />
+		<ProjectReference Include="..\..\NTComponents.Site\NTComponents.Site.csproj" />
+	</ItemGroup>
+
+	<!-- Each target's seed corpus, and the libFuzzer dictionary they share. -->
+	<ItemGroup>
+		<None Include="Corpus\**" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="fuzz.dict" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+</Project>

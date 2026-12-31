@@ -19,6 +19,7 @@
     <File Path=".github/workflows/build-template.yml" />
     <File Path=".github/workflows/deploy-production.yml" />
     <File Path=".github/workflows/ensure-aot-build.yml" />
+    <File Path=".github/workflows/fuzz.yml" />
     <File Path=".github/workflows/publish-prerelease.yml" />
     <File Path=".github/workflows/pr-build.yml" />
     <File Path=".github/workflows/release.yml" />
@@ -27,6 +28,7 @@
     <Project Path="Submodules/NTComponents.Charts/Tests/NTComponents.Charts.Tests/NTComponents.Charts.Tests.csproj" />
     <Project Path="Tests/AotCompatibility.TestApp/AotCompatibility.TestApp.csproj" Id="5fe8afae-706b-4160-a602-2463e8cec5fd" />
     <Project Path="Tests/NTComponents.Analyzers.Tests/NTComponents.Analyzers.Tests.csproj" />
+    <Project Path="Tests/NTComponents.FuzzTests/NTComponents.FuzzTests.csproj" />
     <Project Path="Tests/NTComponents.IntegrationTests/NTComponents.IntegrationTests.csproj" />
     <Project Path="Tests/NTComponents.MCP.IntegrationTests/NTComponents.MCP.IntegrationTests.csproj" />
     <Project Path="Tests/NTComponents.MCP.Tests/NTComponents.MCP.Tests.csproj" />
