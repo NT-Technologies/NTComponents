@@ -159,6 +159,13 @@ public partial class NTWizard : NTComponentBase, IDisposable {
     private readonly HashSet<int> _visitedStepIds = [];
     private NTWizardStepBase? _currentStep => _steps.ElementAtOrDefault(_stepIndex);
     private int _stepIndex;
+    private bool _isRenderingSteps;
+    private NTWizardStepBase? _lastRenderedStep;
+    private int _renderNumber;
+    // The steps that appeared in the render under way.
+    private readonly HashSet<NTWizardStepBase> _addedSteps = [];
+    // The index a bound parent has.
+    private int _reportedStepIndex;
     private int _lastActiveStepIndexParameter;
     private bool _activeStepIndexParameterInitialized;
     private bool _currentStepFormIsValid = true;
@@ -183,7 +190,7 @@ public partial class NTWizard : NTComponentBase, IDisposable {
 
         if (_steps.Count == 0) {
             if (activeStepIndexChanged) {
-                _stepIndex = Math.Max(0, ActiveStepIndex);
+                _reportedStepIndex = _stepIndex = Math.Max(0, ActiveStepIndex);
             }
 
             return;
@@ -201,8 +208,16 @@ public partial class NTWizard : NTComponentBase, IDisposable {
 
     /// <inheritdoc />
     protected override Task OnAfterRenderAsync(bool firstRender) {
+        _isRenderingSteps = false;
+        _addedSteps.Clear();
         if (SyncCurrentStepValidationSubscription()) {
             _ = InvokeAsync(StateHasChanged);
+        }
+
+        // Steps before the current one appeared or went away.
+        if (_stepIndex != _reportedStepIndex) {
+            _reportedStepIndex = _stepIndex;
+            return ActiveStepIndexChanged.InvokeAsync(_stepIndex);
         }
 
         return base.OnAfterRenderAsync(firstRender);
@@ -220,12 +235,40 @@ public partial class NTWizard : NTComponentBase, IDisposable {
         }
 
         if (!_steps.Any(s => s._internalId == step._internalId)) {
-            _steps.Add(step);
+            // Steps render in order, so a step shown again goes after the one that rendered before it.
+            var index = _isRenderingSteps ? _steps.IndexOf(_lastRenderedStep!) + 1 : _steps.Count;
+            // Blazor skips a step whose parameters are all unchanged text, so it never reports where it is. A new step goes after those.
+            while (index < _steps.Count && _steps[index]._lastRender < _renderNumber - 1) {
+                index++;
+            }
+
+            while (index > 0 && _steps[index - 1].Order > step.Order) {
+                index--;
+            }
+
+            while (index < _steps.Count && _steps[index].Order < step.Order) {
+                index++;
+            }
+
+            // The current step stays current, unless it appeared in this render too: then the page chose an index, not a step.
+            if (_currentStep is not null && index <= _stepIndex && !_addedSteps.Contains(_currentStep)) {
+                _stepIndex++;
+            }
+
+            _steps.Insert(index, step);
+            _addedSteps.Add(step);
+            // A step that loads data first reports its rendering only once the data is there.
+            StepRendered(step);
         }
 
         MarkCurrentStepVisited();
         SyncCurrentStepValidationSubscription();
         StateHasChanged();
+    }
+
+    internal void StepRendered(NTWizardStepBase step) {
+        step._lastRender = _renderNumber;
+        _lastRenderedStep = step;
     }
 
     internal async Task NextStepAsync() {
@@ -300,9 +343,20 @@ public partial class NTWizard : NTComponentBase, IDisposable {
         _completedStepIds.Remove(step._internalId);
         _invalidStepIds.Remove(step._internalId);
         _skippedStepIds.Remove(step._internalId);
-        _steps.RemoveAll(s => s._internalId == step._internalId);
-        if (_stepIndex >= _steps.Count) {
-            _stepIndex = Math.Max(0, _steps.Count - 1);
+        var removedIndex = _steps.FindIndex(s => s._internalId == step._internalId);
+        if (removedIndex >= 0) {
+            _steps.RemoveAt(removedIndex);
+            if (removedIndex < _stepIndex) {
+                _stepIndex--;
+            }
+            else if (removedIndex == _stepIndex) {
+                // A step that appeared in the place of the current one, as with @if and else, takes over from it.
+                while (_stepIndex > 0 && _addedSteps.Contains(_steps[_stepIndex - 1])) {
+                    _stepIndex--;
+                }
+            }
+
+            _stepIndex = Math.Clamp(_stepIndex, 0, Math.Max(0, _steps.Count - 1));
         }
 
         MarkCurrentStepVisited();
@@ -495,7 +549,7 @@ public partial class NTWizard : NTComponentBase, IDisposable {
 
     private void MoveToStep(int stepIndex, bool notify) {
         var previousStepIndex = _stepIndex;
-        _stepIndex = stepIndex;
+        _reportedStepIndex = _stepIndex = stepIndex;
         MarkCurrentStepVisited();
         SyncCurrentStepValidationSubscription();
         if (notify) {

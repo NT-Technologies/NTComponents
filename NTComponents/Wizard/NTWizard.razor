@@ -110,6 +110,11 @@
             </div>
         }
     </div>
+    @{
+        _isRenderingSteps = true;
+        _lastRenderedStep = null;
+        _renderNumber++;
+    }
     <CascadingValue Value="this" IsFixed="true">
         @ChildContent
     </CascadingValue>

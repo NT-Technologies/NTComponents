@@ -24,6 +24,8 @@
 * **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
 * **buttons:** NTButtonGroup tells an unset or cleared number, enum or other value-type key from an item with the default key, such as 0 or false, so a required selection starts on an item and clearing selects nothing
 * **buttons:** NTButtonGroup starts on its default items. A required selection started on the first item instead, and only the first of several defaults was selected
+* **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
+* **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
 * **form:** NTFileUpload lists files that look the same
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 * **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
@@ -33,6 +35,7 @@
 
 ### Features
 
+* **wizard:** `Order` on a wizard step sets its place, for steps inside another component such as `AuthorizeView`, which otherwise come last
 * **editor:** `NTComponentsDefaultOptions.RichTextEditorMaxValueBytes` sets the largest streamed NTRichTextEditor value the server accepts (default 50 MB)
 * **form:** on .NET 11, NT inputs in static SSR forms show the framework's client-side validation messages, mark the field `aria-invalid`, and link the message through `aria-describedby` ([#162](https://github.com/NT-Technologies/NTComponents/issues/162)). NTInputDateRange is not client-validated because .NET 11 builds a form's rules before its nested start and end values register, so its form posts and the server shows the messages, as on .NET 10
 

@@ -43,6 +43,18 @@ public abstract class NTWizardStepBase : ComponentBase, IDisposable {
     public bool Optional { get; set; }
 
     /// <summary>
+    ///     Gets or sets the position of this step among the others, when the order in the markup is not enough.
+    /// </summary>
+    /// <remarks>
+    ///     Steps with the same order keep the order of the markup. A step inside another component, such as
+    ///     <c>AuthorizeView</c>, renders after the steps beside that component, so number every step of such a wizard. Do the same
+    ///     when a step can appear before a custom step that has only text parameters, such as a title. The order is read once,
+    ///     when the step appears.
+    /// </remarks>
+    [Parameter]
+    public int Order { get; set; }
+
+    /// <summary>
     ///     Gets or sets whether this step has been skipped.
     /// </summary>
     [Parameter]
@@ -67,6 +79,7 @@ public abstract class NTWizardStepBase : ComponentBase, IDisposable {
     public Func<Task<bool>>? ValidateAsync { get; set; }
 
     internal int _internalId = -1;
+    internal int _lastRender;
 
     /// <summary>
     ///     The parent <see cref="NTWizard" /> component this step belongs to.
@@ -102,5 +115,11 @@ public abstract class NTWizardStepBase : ComponentBase, IDisposable {
         }
 
         Wizard.AddChildStep(this);
+    }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet() {
+        base.OnParametersSet();
+        Wizard.StepRendered(this);
     }
 }
