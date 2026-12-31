@@ -28,6 +28,7 @@
 * **scheduler:** events that end at midnight fill the rest of the day, and the first and last months of the calendar no longer throw
 * **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
 * **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
+* **analyzers:** "Fix All" for the old color type fixes every use in a file, also inside `nameof`
 * **editor:** long runs of backticks or spaces and deeply nested quotes no longer freeze or fail a paste. Code keeps its tabs, backslashes and leading blank lines, and the HTML source view no longer changes images or code
 * **theming:** a themes root or file name that is no usable path falls back to the default instead of throwing
 * **storage:** text stored with `SetItemAsStringAsync` reads back unchanged. `Changed` is raised once per write, and `OldValue` holds the old text
