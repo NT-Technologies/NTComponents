@@ -20,6 +20,9 @@
 * **form:** NTInputText phone masks no longer count the mask's own digits, such as the 1 of `+1 (###) ###-####`, as typed
 * **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
+* **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
+* **form:** an NTSelect number option written as `value="1.5"` stores 1.5 in every culture. In German it stored 15. An option written with a group separator, such as `value="1.234"` for 1234 in German, is now 1.234 too; write `value="@amount"` instead
+* **form:** an NTInputRadio option whose value is null can be chosen. It showed "not valid" before
 
 
 ### Features
@@ -35,6 +38,8 @@
 * **scheduler:** NTScheduler markup changed. Slots and month days are `div` elements instead of `button`, time slots sit in a new wrapper inside `.timed-day`, events are `div role="button"` instead of `article` when `EventClicked` is set, and month view is a `group` instead of a `grid`. Update CSS and tests that select the old elements
 * **scheduler, grid, pagination, wizard:** prerendered and static markup changed. Until Blazor connects, the scheduler's slots and events have no role or tab stop, "+N more" and the wizard's step names are `span` elements, and the grid's expand buttons and the page-size select are `inert` instead of `disabled`. On a page without a render mode, the scheduler toolbar shows only the title, the page size is text, and the wizard's buttons and the grid's expand column are left out. Component tests that set `RendererInfo("Static", false)` see the page without a render mode unless they also call `SetAssignedRenderMode`
 * **form:** an NTInputDateTime with `EnableCustomPicker` and a custom `Format` posts an ISO value, such as `2026-03-05`, through a hidden field, because the server reads a posted date month first. The hidden field has the `name`, so update selectors that look for the visible input by name and handlers that parse the posted text themselves. The value is kept in step by the component's script: without JavaScript, or in a tab left open since before the upgrade, the date the page was rendered with is posted
+* **form:** the values of NTInputRadio options, NTCombobox options and a read-only NTSelect are culture-neutral, and times always have seconds: `09:30` is now `09:30:00`. Update code that compares the posted text
+* **form:** an NTSelect option such as `value="0"` is refused when the enum has no value 0. Use an empty value or a nullable type for a placeholder
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
 

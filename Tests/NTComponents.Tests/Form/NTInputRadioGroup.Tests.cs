@@ -478,6 +478,98 @@ public class NTInputRadioGroup_Tests : BunitContext {
         fieldset.GetAttribute("data-field").Should().Be("choice");
     }
 
+    [Fact]
+    public void TimeOptionWithSeconds_StoresTheSeconds() {
+        // Arrange
+        TimeOnly? time = null;
+        var cut = Render<NTInputRadioGroup<TimeOnly?>>(parameters => parameters
+            .Bind(group => group.Value, time, value => time = value)
+            .AddChildContent<NTInputRadio<TimeOnly?>>(radio => radio.Add(option => option.Value, new TimeOnly(9, 0, 30)).Add(option => option.Label, "Half a minute past nine")));
+        var radio = cut.Find("input[type=radio]");
+
+        // Act
+        radio.Change(radio.GetAttribute("value"));
+
+        // Assert
+        time.Should().Be(new TimeOnly(9, 0, 30));
+    }
+
+    // The server reads a static form post as invariant text, where 1,5 is 15.
+    [Fact]
+    public void DecimalOptionInAGermanPage_PostsInvariantText() {
+        // Arrange
+        var original = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        try {
+            // Act
+            decimal? rate = null;
+            var cut = Render<NTInputRadioGroup<decimal?>>(parameters => parameters
+                .Bind(group => group.Value, rate, value => rate = value)
+                .AddChildContent<NTInputRadio<decimal?>>(radio => radio.Add(option => option.Value, 1.5m).Add(option => option.Label, "One and a half")));
+
+            // Assert
+            cut.Find("input[type=radio]").GetAttribute("value").Should().Be("1.5");
+        }
+        finally {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    [Fact]
+    public void OptionsWithTheSameText_StoreTheChosenOne() {
+        // Arrange
+        var first = new Plan();
+        var second = new Plan();
+        Plan? plan = null;
+        var cut = Render<NTInputRadioGroup<Plan?>>(parameters => parameters
+            .Bind(group => group.Value, plan, value => plan = value)
+            .AddChildContent<NTInputRadio<Plan?>>(radio => radio.Add(option => option.Value, first).Add(option => option.Label, "First"))
+            .AddChildContent<NTInputRadio<Plan?>>(radio => radio.Add(option => option.Value, second).Add(option => option.Label, "Second")));
+        var radio = cut.FindAll("input[type=radio]")[1];
+
+        // Act
+        radio.Change(radio.GetAttribute("value"));
+
+        // Assert
+        plan.Should().BeSameAs(second);
+    }
+
+    private sealed class Plan;
+
+    // Without a value attribute, a browser reports a radio as "on".
+    [Fact]
+    public void OptionWithoutAValue_StoresNull() {
+        // Arrange
+        bool? answer = true;
+        var cut = Render<NTInputRadioGroup<bool?>>(parameters => parameters
+            .Bind(group => group.Value, answer, value => answer = value)
+            .AddChildContent<NTInputRadio<bool?>>(radio => radio.Add(option => option.Value, null).Add(option => option.Label, "Not sure")));
+        var radio = cut.Find("input[type=radio]");
+
+        // Act
+        radio.Change(radio.GetAttribute("value") ?? "on");
+
+        // Assert
+        answer.Should().BeNull();
+        cut.FindAll(".nt-input-error-text:not([hidden]), .nt-radio-error").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SmallDoubleOption_StoresItsValue() {
+        // Arrange
+        double? tolerance = null;
+        var cut = Render<NTInputRadioGroup<double?>>(parameters => parameters
+            .Bind(group => group.Value, tolerance, value => tolerance = value)
+            .AddChildContent<NTInputRadio<double?>>(radio => radio.Add(option => option.Value, 0.00001).Add(option => option.Label, "Finest")));
+        var radio = cut.Find("input[type=radio]");
+
+        // Act
+        radio.Change(radio.GetAttribute("value"));
+
+        // Assert
+        tolerance.Should().Be(0.00001);
+    }
+
     private IRenderedComponent<NTInputRadioGroup<string?>> RenderStringRadioGroup(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTInputRadioGroup<string?>>>? configure = null) {
         model ??= new TestModel();
         return Render<NTInputRadioGroup<string?>>(parameters => {

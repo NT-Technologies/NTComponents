@@ -8,6 +8,9 @@
 
     <EditForm Model="Model" FormName="formatted-values-ssr-form" OnValidSubmit="OnValidSubmit" data-testid="formatted-values-ssr-form">
         <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="Model!.Date" ElementId="formatted-values-ssr-form-date" Label="Day first" EnableCustomPicker="true" Format="dd/MM/yyyy" />
+        <NTSelect TValue="TimeOnly?" @bind-Value="Model.Time" Label="Time" ReadOnly="true">
+            <option value="09:00:30">Half a minute past nine</option>
+        </NTSelect>
         <button type="submit">Submit</button>
     </EditForm>
 
@@ -20,7 +23,7 @@
     [SupplyParameterFromForm]
     private SsrFormattedValuesFormModel? Model { get; set; }
 
-    protected override void OnInitialized() => Model ??= new() { Date = new DateOnly(2026, 3, 5) };
+    protected override void OnInitialized() => Model ??= new() { Date = new DateOnly(2026, 3, 5), Time = new TimeOnly(9, 0, 30) };
 
-    private void OnValidSubmit() => _result = $"{Model!.Date:yyyy-MM-dd}";
+    private void OnValidSubmit() => _result = $"{Model!.Date:yyyy-MM-dd} at {Model.Time:HH:mm:ss}";
 }

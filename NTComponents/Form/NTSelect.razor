@@ -107,6 +107,6 @@
     @if (ShouldRenderReadOnlyFormPostValue) {
         <input type="hidden"
                name="@ElementName"
-               value="@CurrentValueAsString" />
+               value="@FormPostValue.Format(CurrentValue)" />
     }
 </div>

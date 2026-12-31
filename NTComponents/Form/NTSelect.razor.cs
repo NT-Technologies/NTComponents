@@ -68,7 +68,9 @@ public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <remarks>
     ///     Render only native <c>option</c> and <c>optgroup</c> elements. Include an empty option for nullable values when the
     ///     user should be able to clear the selection. Keep option values stable across renders so validation and form posts
-    ///     remain predictable.
+    ///     remain predictable. Write a number as <c>value="@amount"</c> rather than <c>value="1.5"</c>: the select shows the option
+    ///     that matches the current value as Blazor writes it, which in German is <c>1,5</c>. Choosing either kind stores the same value.
+    ///     A form on a page without a render mode is different: the server reads the posted option, and expects <c>1.5</c>.
     /// </remarks>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
@@ -81,6 +83,9 @@ public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMem
 
     /// <inheritdoc />
     protected override bool HasFloatingValue => !string.IsNullOrEmpty(CurrentValueAsString);
+
+    // The text of the option the user chose, which the select needs to keep showing it.
+    private (string? Text, TValue? Value) _chosen;
 
     private static bool AllowsEmptyValue => !typeof(TValue).IsValueType || Nullable.GetUnderlyingType(typeof(TValue)) is not null;
 
@@ -96,7 +101,7 @@ public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     private bool ShouldRenderReadOnlyFormPostValue => !FieldDisabled && FieldReadOnly && !string.IsNullOrWhiteSpace(ElementName);
 
     /// <inheritdoc />
-    protected override string? FormatValueAsString(TValue? value) => BindConverter.FormatValue(value)?.ToString();
+    protected override string? FormatValueAsString(TValue? value) => _chosen.Text is not null && EqualityComparer<TValue>.Default.Equals(value, _chosen.Value) ? _chosen.Text : BindConverter.FormatValue(value)?.ToString();
 
     /// <inheritdoc />
     protected override void OnParametersSet() {
@@ -113,19 +118,8 @@ public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMem
 
     /// <inheritdoc />
     protected override bool TryParseValueFromString(string? value, [MaybeNullWhen(false)] out TValue result, [NotNullWhen(false)] out string? validationErrorMessage) {
-        if (NullableValueType == typeof(bool)) {
-            if (TryConvertToBool(value, out result)) {
-                validationErrorMessage = null;
-                return true;
-            }
-        }
-        else if (NullableValueType.IsEnum) {
-            if (TryConvertToEnum(value, out result)) {
-                validationErrorMessage = null;
-                return true;
-            }
-        }
-        else if (BindConverter.TryConvertTo(value, CultureInfo.CurrentCulture, out result)) {
+        if (NullableValueType == typeof(bool) ? TryConvertToBool(value, out result) : NullableValueType.IsEnum ? TryConvertToEnum(value, out result) : TryConvertOption(value, out result)) {
+            _chosen = (value, result);
             validationErrorMessage = null;
             return true;
         }
@@ -138,6 +132,19 @@ public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <inheritdoc />
     protected override void BuildAdditionalRootClasses(StringBuilder builder) {
         builder.Append(" nt-select");
+    }
+
+    /// <summary>
+    ///     Reads an option the app wrote as <c>value="1.5"</c>, or as <c>value="@amount"</c>, which Blazor writes in the current culture.
+    /// </summary>
+    private static bool TryConvertOption(string? value, [MaybeNullWhen(false)] out TValue result) {
+        // Group separators are tried last: read as one, the "." of 1.5 makes 15 in German.
+        var withoutGroups = (CultureInfo)CultureInfo.CurrentCulture.Clone();
+        withoutGroups.NumberFormat.NumberGroupSeparator = "\0";
+
+        return BindConverter.TryConvertTo(value, withoutGroups, out result)
+            || BindConverter.TryConvertTo(value, CultureInfo.InvariantCulture, out result)
+            || BindConverter.TryConvertTo(value, CultureInfo.CurrentCulture, out result);
     }
 
     private async Task OnChangeAsync(ChangeEventArgs args) {
@@ -170,7 +177,8 @@ public partial class NTSelect<[DynamicallyAccessedMembers(DynamicallyAccessedMem
             return true;
         }
 
-        if (!string.IsNullOrEmpty(value) && Enum.TryParse(NullableValueType, value, ignoreCase: true, out var enumValue)) {
+        // TryParse accepts any number. One that names no value, or no combination of flags, is written back as that number.
+        if (!string.IsNullOrEmpty(value) && Enum.TryParse(NullableValueType, value, ignoreCase: true, out var enumValue) && enumValue.ToString()![0] is not ('-' or (>= '0' and <= '9'))) {
             result = (T)enumValue;
             return true;
         }

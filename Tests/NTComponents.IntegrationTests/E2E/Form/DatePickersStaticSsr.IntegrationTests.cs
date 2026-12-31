@@ -72,7 +72,7 @@ public class DatePickersStaticSsr_IntegrationTests : IAsyncLifetime {
     }
 
     [Fact]
-    public async Task Day_First_Date_Posts_The_Date_It_Shows() {
+    public async Task Day_First_Date_And_Read_Only_Time_Post_The_Values_They_Show() {
         ArgumentNullException.ThrowIfNull(_fixture);
         ArgumentNullException.ThrowIfNull(_page);
 
@@ -84,13 +84,13 @@ public class DatePickersStaticSsr_IntegrationTests : IAsyncLifetime {
 
         await Assertions.Expect(date).ToHaveValueAsync("05/03/2026");
         await submit.ClickAsync();
-        await Assertions.Expect(result).ToHaveTextAsync("2026-03-05");
+        await Assertions.Expect(result).ToHaveTextAsync("2026-03-05 at 09:00:30");
 
         await date.FillAsync("7/4/2026");
         // Tab closes the calendar that focus opened over the button.
         await date.PressAsync("Tab");
         await submit.ClickAsync();
-        await Assertions.Expect(result).ToHaveTextAsync("2026-04-07");
+        await Assertions.Expect(result).ToHaveTextAsync("2026-04-07 at 09:00:30");
     }
 
     private async Task<ILocator> OpenFormAsync() {

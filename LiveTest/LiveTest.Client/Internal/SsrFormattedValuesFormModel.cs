@@ -6,4 +6,6 @@ namespace LiveTest.Client.Internal;
 public class SsrFormattedValuesFormModel {
 
     public DateOnly? Date { get; set; }
+
+    public TimeOnly? Time { get; set; }
 }
