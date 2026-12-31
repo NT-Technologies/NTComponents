@@ -107,6 +107,37 @@ public class NTDataGridQueryParameters_Tests : BunitContext {
         JSInterop.Invocations.Single(invocation => invocation.Identifier == "NTComponents.updateGridUri").Arguments[1].Should().BeEquivalentTo(new[] { page, pageSize, sort });
     }
 
+    [Fact]
+    public void ColumnRepeatedInTheUrlSort_IsSortedOnce() {
+        // Arrange
+        Services.GetRequiredService<NavigationManager>().NavigateTo("https://example.test/orders?ntdg-sort=Name:desc,Name:asc,Name:desc");
+
+        // Act
+        var cut = RenderGrid(NameColumn(initialSort: null));
+
+        // Assert
+        cut.Instance.QueryParameters["ntdg-sort"].Should().Be("Name:desc");
+    }
+
+    [Theory]
+    [InlineData(25, 25)]
+    [InlineData(100000, 10)]
+    public void PageSizeInTheUrl_AppliesOnlyWhenOffered(int pageSizeInUrl, int expectedPlaceholders) {
+        // Arrange
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"https://example.test/orders?ntdg-pageSize={pageSizeInUrl}");
+        var loading = new TaskCompletionSource<NTItemsProviderResult<Item>>();
+
+        // Act
+        var cut = Render<NTDataGrid<Item>>(parameters => parameters
+            .Add(grid => grid.ItemsProvider, _ => new ValueTask<NTItemsProviderResult<Item>>(loading.Task))
+            .Add(grid => grid.ShowPagination, true)
+            .Add(grid => grid.PersistPageSizeInQuery, true)
+            .Add(grid => grid.ChildContent, NameColumn(initialSort: null)));
+
+        // Assert: the loading grid draws one placeholder per row of a page.
+        cut.FindAll(".nt-data-grid-row-placeholder").Should().HaveCount(expectedPlaceholders);
+    }
+
     private IRenderedComponent<NTDataGrid<Item>> RenderGrid(RenderFragment columns, Action<ComponentParameterCollectionBuilder<NTDataGrid<Item>>>? configure = null) =>
         Render<NTDataGrid<Item>>(parameters => {
             parameters.Add(grid => grid.Items, _items).Add(grid => grid.ChildContent, columns);

@@ -11,6 +11,8 @@ namespace NTComponents.Virtualization;
 /// </summary>
 /// <remarks>
 ///     This endpoint accepts query parameters in the form: <c>?StartIndex=0&amp;Count=10&amp;Sorts=Name,Ascending&amp;Sorts=Age,Descending</c>.
+///     The caller chooses the count and the sorts, so an endpoint should limit both, for example with
+///     <c>query.Apply(request, maxCount: 100, "Name", "Age")</c> from <c>NTComponents.Extensions</c>.
 /// </remarks>
 [ExcludeFromCodeCoverage]
 public sealed record NTItemsProviderRequest : IValidatableObject {
@@ -39,7 +41,7 @@ public sealed record NTItemsProviderRequest : IValidatableObject {
     /// </summary>
     [IgnoreDataMember]
     [JsonIgnore]
-    public IReadOnlyList<KeyValuePair<string, SortDirection>> SortOnProperties => [.. Sorts?.Where(sort => !string.IsNullOrWhiteSpace(sort)).SelectMany(sort => ParseSort(sort.Replace("[", string.Empty, StringComparison.Ordinal).Replace("]", string.Empty, StringComparison.Ordinal))) ?? []];
+    public IReadOnlyList<KeyValuePair<string, SortDirection>> SortOnProperties => [.. Sorts?.Where(sort => !string.IsNullOrWhiteSpace(sort)).SelectMany(sort => ParseSort(sort.Replace("[", string.Empty, StringComparison.Ordinal).Replace("]", string.Empty, StringComparison.Ordinal))).DistinctBy(sort => sort.Key) ?? []];
 
     IEnumerable<ValidationResult> IValidatableObject.Validate(ValidationContext validationContext) {
         if (!_startIndex.HasValue) {
@@ -70,7 +72,7 @@ public sealed record NTItemsProviderRequest : IValidatableObject {
     private static IEnumerable<KeyValuePair<string, SortDirection>> ParseSort(string sort) {
         var sortParts = sort.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         for (var i = 0; i < sortParts.Length; i += 2) {
-            yield return new(sortParts[i], i + 1 < sortParts.Length && Enum.TryParse<SortDirection>(sortParts[i + 1], true, out var direction) ? direction : SortDirection.Ascending);
+            yield return new(sortParts[i], i + 1 < sortParts.Length && Enum.TryParse<SortDirection>(sortParts[i + 1], true, out var direction) && Enum.IsDefined(direction) ? direction : SortDirection.Ascending);
         }
     }
 

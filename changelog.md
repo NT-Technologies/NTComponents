@@ -24,6 +24,7 @@
 * **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
 * **buttons:** NTButtonGroup tells an unset or cleared number, enum or other value-type key from an item with the default key, such as 0 or false, so a required selection starts on an item and clearing selects nothing
 * **buttons:** NTButtonGroup starts on its default items. A required selection started on the first item instead, and only the first of several defaults was selected
+* **grid:** a page size in the URL counts only when NTDataGrid offers it, and a column counts once in the URL's sort. Any number was accepted before, which could exhaust the server's memory
 * **scheduler:** events that end at midnight fill the rest of the day, and the first and last months of the calendar no longer throw
 * **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
 * **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
@@ -37,6 +38,7 @@
 ### Features
 
 * **wizard:** `Order` on a wizard step sets its place, for steps inside another component such as `AuthorizeView`, which otherwise come last
+* **extensions:** `query.Apply(request, maxCount, sortableProperties)` limits the rows a caller can ask for and the properties it can sort on. Use it for public endpoints that take an `NTItemsProviderRequest`; `Apply(request)` still allows any
 * **editor:** `NTComponentsDefaultOptions.RichTextEditorMaxValueBytes` sets the largest streamed NTRichTextEditor value the server accepts (default 50 MB)
 * **form:** on .NET 11, NT inputs in static SSR forms show the framework's client-side validation messages, mark the field `aria-invalid`, and link the message through `aria-describedby` ([#162](https://github.com/NT-Technologies/NTComponents/issues/162)). NTInputDateRange is not client-validated because .NET 11 builds a form's rules before its nested start and end values register, so its form posts and the server shows the messages, as on .NET 10
 
@@ -50,6 +52,7 @@
 * **form:** an NTInputDateTime with `EnableCustomPicker` and a custom `Format` posts an ISO value, such as `2026-03-05`, through a hidden field, because the server reads a posted date month first. The hidden field has the `name`, so update selectors that look for the visible input by name and handlers that parse the posted text themselves. The value is kept in step by the component's script: without JavaScript, or in a tab left open since before the upgrade, the date the page was rendered with is posted
 * **form:** the values of NTInputRadio options, NTCombobox options and a read-only NTSelect are culture-neutral, and times always have seconds: `09:30` is now `09:30:00`. Update code that compares the posted text
 * **form:** an NTSelect option such as `value="0"` is refused when the enum has no value 0. Use an empty value or a nullable type for a placeholder
+* **grid:** links with a page size the grid does not offer open at its default size
 * **buttons:** an NTButtonGroup with number, enum or other value-type keys posts nothing while nothing is selected; it posted 0 before. `SelectedKey` is still 0 then, so use a nullable key type when 0 is also an item
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
