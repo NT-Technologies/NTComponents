@@ -16,9 +16,11 @@
 * **wizard:** a prerendered form step whose required fields are filled in no longer shows as invalid until Blazor connects
 * **editor:** embedded iframes are sandboxed (`allow-scripts allow-same-origin allow-popups allow-presentation`), and iframes whose source is the page's own origin are refused. Existing content with a same-origin iframe loses that iframe when it is loaded into the editor
 * **form:** NTInputCurrency posts negative amounts as negative in cultures that write U+2212 for the minus sign, such as Swedish and Norwegian, and for `(5.00)` and `5.00-`. Symbols that hold a decimal point, such as `kr.`, no longer cut the amount
+* **form:** NTInputNumeric writes its value with a decimal point in every culture. In German, 1.5 was read back as 15
 * **form:** NTInputCurrency no longer posts part of a text that is not one amount: `1e3` posted 13, `1/2` posted 12 and `$5 $6` posted 56. The server now refuses it, as it does another currency's symbol
 * **form:** NTInputText phone masks no longer count the mask's own digits, such as the 1 of `+1 (###) ###-####`, as typed
 * **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
+* **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 * **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
 * **form:** an NTSelect number option written as `value="1.5"` stores 1.5 in every culture. In German it stored 15. An option written with a group separator, such as `value="1.234"` for 1234 in German, is now 1.234 too; write `value="@amount"` instead

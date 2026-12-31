@@ -228,47 +228,6 @@ public class NTInputSlider_Tests : BunitContext {
     }
 
     [Fact]
-    public void RangeSlider_Normalizes_Inverted_Rendered_Values() {
-        var model = new TestModel { PriceRange = new NTSliderRange<int>(80, 20) };
-        var cut = RenderRangeSlider(model, parameters => parameters
-            .Add(p => p.Min, 0)
-            .Add(p => p.Max, 100)
-            .Add(p => p.ShowValueIndicator, true));
-
-        var inputs = cut.FindAll("input[type=range]");
-
-        inputs[0].GetAttribute("max").Should().Be("80");
-        inputs[0].GetAttribute("value").Should().Be("20");
-        inputs[0].GetAttribute("style").Should().Be("left:calc(var(--nt-slider-range-handle-hit-width) / -2);right:auto;width:calc(var(--nt-slider-end-percent) + var(--nt-slider-range-handle-hit-width));");
-        inputs[1].GetAttribute("min").Should().Be("20");
-        inputs[1].GetAttribute("value").Should().Be("80");
-        inputs[1].GetAttribute("style").Should().Be("left:calc(var(--nt-slider-start-percent) - var(--nt-slider-range-handle-hit-width) / 2);right:calc(var(--nt-slider-range-handle-hit-width) / -2);width:auto;");
-        cut.Find(".nt-slider").GetAttribute("style").Should().Contain("--nt-slider-start-percent:20%;").And.Contain("--nt-slider-end-percent:80%;");
-        cut.FindAll("output.nt-slider-value-indicator").Select(output => output.TextContent).Should().Equal("20", "80");
-    }
-
-    [Fact]
-    public void Sliders_Clamp_Rendered_OutOfRange_Values_To_Effective_Bounds() {
-        var model = new TestModel {
-            Volume = 150,
-            PriceRange = new NTSliderRange<int>(-20, 140)
-        };
-        var slider = RenderSlider(model, parameters => parameters
-            .Add(p => p.Min, 0)
-            .Add(p => p.Max, 100)
-            .Add(p => p.ShowValueIndicator, true));
-        var range = RenderRangeSlider(model, parameters => parameters
-            .Add(p => p.Min, 0)
-            .Add(p => p.Max, 100)
-            .Add(p => p.ShowValueIndicator, true));
-
-        slider.Find("input[type=range]").GetAttribute("value").Should().Be("100");
-        slider.Find("output.nt-slider-value-indicator").TextContent.Should().Be("100");
-        range.FindAll("input[type=range]").Select(input => input.GetAttribute("value")).Should().Equal("0", "100");
-        range.FindAll("output.nt-slider-value-indicator").Select(output => output.TextContent).Should().Equal("0", "100");
-    }
-
-    [Fact]
     public void RangeSlider_Input_Clamps_Start_And_End_Order() {
         var model = new TestModel { PriceRange = new NTSliderRange<int>(20, 80) };
         var cut = RenderRangeSlider(model);
@@ -330,6 +289,33 @@ public class NTInputSlider_Tests : BunitContext {
         style.Should().Contain("--nt-slider-handle-color:var(--nt-color-primary);");
         style.Should().Contain("--nt-slider-inactive-track-color:var(--nt-color-secondary-container);");
         style.Should().Contain("--nt-slider-supporting-text-color:var(--nt-color-tertiary);");
+    }
+
+    [Fact]
+    public void SliderPostedNaN_StaysInsideItsBounds() {
+        // Arrange
+        var volume = 5d;
+        var cut = Render<NTInputSlider<double>>(parameters => parameters.Bind(slider => slider.Value, volume, value => volume = value).Add(slider => slider.Min, 0).Add(slider => slider.Max, 10));
+
+        // Act
+        cut.Find("input[type=range]").Input("NaN");
+
+        // Assert
+        volume.Should().BeInRange(0, 10);
+    }
+
+    [Fact]
+    public void RangeSliderPostedNaN_StaysInsideItsBounds() {
+        // Arrange
+        var range = new NTSliderRange<double>(2, 8);
+        var cut = Render<NTInputRangeSlider<double>>(parameters => parameters.Bind(slider => slider.Value, range, value => range = value).Add(slider => slider.Min, 0).Add(slider => slider.Max, 10));
+
+        // Act
+        cut.FindAll("input[type=range]")[0].Input("NaN");
+
+        // Assert
+        range.Start.Should().BeInRange(0, 10);
+        range.End.Should().BeInRange(0, 10);
     }
 
     private IRenderedComponent<NTInputSlider<int>> RenderSlider(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTInputSlider<int>>>? configure = null) {

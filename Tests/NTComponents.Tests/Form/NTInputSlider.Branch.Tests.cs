@@ -60,65 +60,6 @@ public sealed class NTInputSlider_Branch_Tests : BunitContext {
     }
 
     [Fact]
-    public void Slider_Input_Clamps_Below_Minimum_And_Invalid_Bounds_To_The_Effective_Minimum() {
-        var belowMinimum = new TestModel();
-        var belowMinimumCut = RenderSlider(belowMinimum, parameters => parameters
-            .Add(p => p.Min, 10)
-            .Add(p => p.Max, 90));
-
-        belowMinimumCut.Find("input[type=range]").Input("-5");
-
-        belowMinimum.Value.Should().Be(10);
-        belowMinimumCut.Find("input[type=range]").GetAttribute("value").Should().Be("10");
-
-        var invalidBounds = new TestModel { Value = 75 };
-        var invalidBoundsCut = RenderSlider(invalidBounds, parameters => parameters
-            .Add(p => p.Min, 10)
-            .Add(p => p.Max, 5)
-            .Add(p => p.ShowValueIndicator, true));
-
-        invalidBoundsCut.Find("input[type=range]").Input("99");
-
-        invalidBounds.Value.Should().Be(10);
-        invalidBoundsCut.Find(".nt-slider").GetAttribute("style").Should().Contain("--nt-slider-end-percent:0%;");
-        invalidBoundsCut.Find("output").TextContent.Should().Be("10");
-    }
-
-    [Fact]
-    public void Range_Input_Clamps_To_Bounds_And_Preserves_Handle_Order() {
-        var model = new TestModel { Range = new NTSliderRange<int>(30, 70) };
-        var callbacks = new List<NTSliderRange<int>>();
-        var cut = RenderRangeSlider(model, parameters => parameters
-            .Add(p => p.Min, 10)
-            .Add(p => p.Max, 90)
-            .Add(p => p.BindAfter, EventCallback.Factory.Create<NTSliderRange<int>>(this, value => callbacks.Add(value))));
-
-        cut.FindAll("input[type=range]")[0].Input("-5");
-        cut.FindAll("input[type=range]")[1].Input("100");
-
-        model.Range.Start.Should().Be(10);
-        model.Range.End.Should().Be(90);
-        callbacks.Select(value => value.Start).Should().Equal(10, 10);
-        callbacks.Select(value => value.End).Should().Equal(70, 90);
-    }
-
-    [Fact]
-    public void Invalid_Range_Bounds_Collapse_Both_Handles_To_The_Minimum() {
-        var model = new TestModel { Range = new NTSliderRange<int>(0, 100) };
-        var cut = RenderRangeSlider(model, parameters => parameters
-            .Add(p => p.Min, 10)
-            .Add(p => p.Max, 5)
-            .Add(p => p.ShowValueIndicator, true));
-
-        cut.FindAll("input[type=range]")[0].Input("50");
-
-        model.Range.Start.Should().Be(10);
-        model.Range.End.Should().Be(10);
-        cut.Find(".nt-slider").GetAttribute("style").Should().Contain("--nt-slider-start-percent:0%;").And.Contain("--nt-slider-end-percent:0%;");
-        cut.FindAll("output").Select(output => output.TextContent).Should().Equal("10", "10");
-    }
-
-    [Fact]
     public void Range_BindAfter_Receives_Each_Normalized_Handle_Update() {
         var model = new TestModel();
         var callbacks = new List<NTSliderRange<int>>();

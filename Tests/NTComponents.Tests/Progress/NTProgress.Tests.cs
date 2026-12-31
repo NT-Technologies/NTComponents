@@ -384,4 +384,13 @@ public class NTProgress_Tests : BunitContext {
         progress.GetAttribute("class")!.Should().Contain(expectedClass);
         progress.GetAttribute("style")!.Should().NotContain("--nt-progress-size");
     }
+
+    [Fact]
+    public void ProgressOfNothingOutOfNothing_ShowsNoNaN() {
+        // Act
+        var cut = Render<NTProgress>(parameters => parameters.Add(progress => progress.Value, 0d / 0d));
+
+        // Assert
+        cut.Markup.Should().NotContain("NaN");
+    }
 }
