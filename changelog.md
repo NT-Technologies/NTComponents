@@ -19,6 +19,7 @@
 * **form:** NTInputCurrency no longer posts part of a text that is not one amount: `1e3` posted 13, `1/2` posted 12 and `$5 $6` posted 56. The server now refuses it, as it does another currency's symbol
 * **form:** NTInputText phone masks no longer count the mask's own digits, such as the 1 of `+1 (###) ###-####`, as typed
 * **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
+* **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 
 
 ### Features
@@ -33,6 +34,7 @@
 * **form:** on .NET 11, component tests that query `input[type=hidden]` for those fields' posted value should query `nt-form-value` instead, and every named NT input renders an empty `.nt-input-error-text` element with the `hidden` attribute for the client messages, so tests that expect no error element should check for `.nt-input-error-text:not([hidden])`
 * **scheduler:** NTScheduler markup changed. Slots and month days are `div` elements instead of `button`, time slots sit in a new wrapper inside `.timed-day`, events are `div role="button"` instead of `article` when `EventClicked` is set, and month view is a `group` instead of a `grid`. Update CSS and tests that select the old elements
 * **scheduler, grid, pagination, wizard:** prerendered and static markup changed. Until Blazor connects, the scheduler's slots and events have no role or tab stop, "+N more" and the wizard's step names are `span` elements, and the grid's expand buttons and the page-size select are `inert` instead of `disabled`. On a page without a render mode, the scheduler toolbar shows only the title, the page size is text, and the wizard's buttons and the grid's expand column are left out. Component tests that set `RendererInfo("Static", false)` see the page without a render mode unless they also call `SetAssignedRenderMode`
+* **form:** an NTInputDateTime with `EnableCustomPicker` and a custom `Format` posts an ISO value, such as `2026-03-05`, through a hidden field, because the server reads a posted date month first. The hidden field has the `name`, so update selectors that look for the visible input by name and handlers that parse the posted text themselves. The value is kept in step by the component's script: without JavaScript, or in a tab left open since before the upgrade, the date the page was rendered with is posted
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
 

@@ -1,0 +1,26 @@
+@page "/formatted-values-ssr-form"
+@using LiveTest.Client.Internal
+@using NTComponents
+
+<main class="formatted-values-ssr-form-page">
+    <h1>Static SSR form with formatted values</h1>
+    <p data-testid="formatted-values-ssr-form-runtime">Runtime: @(RendererInfo.IsInteractive ? "interactive" : "static")</p>
+
+    <EditForm Model="Model" FormName="formatted-values-ssr-form" OnValidSubmit="OnValidSubmit" data-testid="formatted-values-ssr-form">
+        <NTInputDateTime DateTimeType="DateOnly?" @bind-Value="Model!.Date" ElementId="formatted-values-ssr-form-date" Label="Day first" EnableCustomPicker="true" Format="dd/MM/yyyy" />
+        <button type="submit">Submit</button>
+    </EditForm>
+
+    <p data-testid="formatted-values-ssr-form-result">@_result</p>
+</main>
+
+@code {
+    private string? _result;
+
+    [SupplyParameterFromForm]
+    private SsrFormattedValuesFormModel? Model { get; set; }
+
+    protected override void OnInitialized() => Model ??= new() { Date = new DateOnly(2026, 3, 5) };
+
+    private void OnValidSubmit() => _result = $"{Model!.Date:yyyy-MM-dd}";
+}
