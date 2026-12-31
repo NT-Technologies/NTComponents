@@ -642,18 +642,25 @@ function limitCurrencyFraction(value, options) {
         return value;
     }
 
-    const decimalIndex = value.indexOf(options.decimalSeparator);
+    let decimalIndex = value.indexOf(options.decimalSeparator);
+    const symbolIndex = value.indexOf(options.symbol);
+    const symbolEnd = symbolIndex + options.symbol.length;
+    if (symbolIndex >= 0 && decimalIndex >= symbolIndex && decimalIndex < symbolEnd) {
+        // The separator belongs to a symbol such as kr.
+        decimalIndex = value.indexOf(options.decimalSeparator, symbolEnd);
+    }
+
     if (decimalIndex < 0) {
         return value;
     }
 
-    if (options.decimalDigits <= 0) {
-        return value.substring(0, decimalIndex);
+    const maximumLength = options.decimalDigits <= 0 ? decimalIndex : decimalIndex + options.decimalSeparator.length + options.decimalDigits;
+    if (value.length <= maximumLength) {
+        return value;
     }
 
-    const fractionalStart = decimalIndex + options.decimalSeparator.length;
-    const maximumLength = fractionalStart + options.decimalDigits;
-    return value.length <= maximumLength ? value : value.substring(0, maximumLength);
+    // A negative amount can end in its sign, as in (5.00) and 5.00-.
+    return value.substring(0, maximumLength) + (/[-\u2212)]$/.exec(value.trimEnd())?.[0] ?? '');
 }
 
 function replaceAllLiteral(value, searchValue, replacementValue) {
@@ -669,22 +676,21 @@ function toCurrencyDecimalValue(value, options) {
         return '';
     }
 
-    let normalized = limitCurrencyFraction(value, options);
-    normalized = replaceAllLiteral(normalized, options.symbol, '');
-    normalized = replaceAllLiteral(normalized, options.currencyCode, '');
-    normalized = normalized.replace(/\s|\u00a0/g, '');
+    // Only what an amount can hold is removed. Anything else stays, so the server rejects 1e3 or $5 $6 instead of storing 13 or 56.
+    let normalized = limitCurrencyFraction(value, options).replace(options.symbol, '').replace(options.currencyCode, '');
+    // Cultures such as he-IL add invisible direction marks. A space or apostrophe can group thousands, as in 1 234 and 1'234.
+    normalized = normalized.replace(/[\u061c\u200e\u200f]/g, '').replace(/[\s'\u2019]+(?=\d{3}(?!\d))/g, '');
+    if (!/\d\s+\d/.test(normalized)) {
+        normalized = normalized.replace(/\s/g, '');
+    }
+
     normalized = replaceAllLiteral(normalized, options.groupSeparator, '');
     if (options.decimalSeparator !== '.') {
         normalized = replaceAllLiteral(normalized, options.decimalSeparator, '.');
     }
 
-    normalized = normalized.replace(/(?!^-)[^0-9.-]/g, '');
-    const decimalIndex = normalized.indexOf('.');
-    if (decimalIndex >= 0) {
-        normalized = `${normalized.substring(0, decimalIndex + 1)}${normalized.substring(decimalIndex + 1).replace(/\./g, '')}`;
-    }
-
-    return normalized;
+    // Cultures such as sv-SE write U+2212 for the minus sign, and (5.00) and 5.00- are negative too.
+    return normalized.replace(/\u2212/g, '-').replace(/^\(([^()-]*)\)$/, '-$1').replace(/^([^()-]+)-$/, '-$1');
 }
 
 function syncCurrencyFormValue(input, options) {
@@ -716,8 +722,12 @@ export function prefixCurrencyInput(input) {
     const selectionEnd = input.selectionEnd;
     let offset = 0;
 
-    if (options.symbol && !input.value.startsWith(options.symbol)) {
-        input.value = `${options.symbol}${input.value}`;
+    // The symbol can already be before the digits, possibly after a sign, as in -$5.00. A culture can also show it after
+    // the amount, as in 5,00 €. Keep in step with FormatEditingValue in NTInputCurrency.cs.
+    const symbolIndex = input.value.indexOf(options.symbol);
+    if (symbolIndex < 0 || /\d/.test(input.value.slice(0, symbolIndex))) {
+        const amount = symbolIndex < 0 ? input.value : (input.value.slice(0, symbolIndex) + input.value.slice(symbolIndex + options.symbol.length)).trimEnd();
+        input.value = `${options.symbol}${amount}`;
         offset += options.symbol.length;
     }
 

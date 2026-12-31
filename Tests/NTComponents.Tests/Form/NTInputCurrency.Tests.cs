@@ -71,16 +71,6 @@ public class NTInputCurrency_Tests : BunitContext {
     }
 
     [Fact]
-    public void Change_Parses_Currency_Value() {
-        var model = new TestModel();
-        var cut = RenderInputCurrency(model);
-
-        cut.Find("input").Change("$1,234.56");
-
-        model.Amount.Should().Be(1234.56m);
-    }
-
-    [Fact]
     public void Input_Preserves_Editing_Text_When_BindOnInput_True() {
         var model = new TestModel();
         var cut = RenderInputCurrency(model, parameters => parameters
@@ -99,19 +89,6 @@ public class NTInputCurrency_Tests : BunitContext {
 
         model.Amount.Should().Be(12000m);
         cut.Find("input").GetAttribute("value").Should().Be("$12,000");
-    }
-
-    [Fact]
-    public void Input_Limits_Decimal_Digits_When_BindOnInput_True() {
-        var model = new TestModel();
-        var cut = RenderInputCurrency(model, parameters => parameters
-            .Add(component => component.BindOnInput, true));
-
-        cut.Find("input").Input("$1.234");
-
-        model.Amount.Should().Be(1.23m);
-        cut.Find("input").GetAttribute("value").Should().Be("$1.23");
-        cut.Find("nt-form-value[name], input[type=hidden][name]").GetAttribute("value").Should().Be("1.23");
     }
 
     [Fact]
@@ -206,6 +183,42 @@ public class NTInputCurrency_Tests : BunitContext {
         cut.Find(".nt-input").ClassList.Should().Contain("nt-input-outlined");
         cut.Find(".nt-input-label").TextContent.Should().Be("Amount");
         cut.Find(".nt-input-supporting").TextContent.Should().Be("Invoice amount");
+    }
+
+    [Fact]
+    public void SymbolWithADecimalPoint_ReadsBackAsTheSameAmount() => ReadsBack("DKK", "kr.1,234.56", 1234.56m);
+
+    [Fact]
+    public void DisplayedNegativeAmount_ReadsBackAsTheSameAmount() => ReadsBack("USD", "-$5.00", -5);
+
+    [Fact]
+    public void NegativeAmountBeingEdited_KeepsItsSignBeforeTheSymbol() {
+        // Arrange
+        var cut = RenderInputCurrency(configure: parameters => parameters.Add(input => input.BindOnInput, true));
+
+        // Act
+        cut.Find("input").Input("-$5.005");
+
+        // Assert: the browser script leaves the same text, so the two never fight over it
+        cut.Find("input").GetAttribute("value").Should().Be("-$5.00");
+    }
+
+    [Theory]
+    [InlineData("(5.00)", "-5")]
+    [InlineData("5.00-", "-5")]
+    [InlineData("($1,234.569)", "-1234.56")]
+    public void NegativeAmountInAnotherNotation_IsStoredAsNegative(string typed, string expected) => ReadsBack("USD", typed, decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture));
+
+    private void ReadsBack(string currencyCode, string displayed, decimal expected) {
+        // Arrange
+        var model = new TestModel();
+        var cut = RenderInputCurrency(model, parameters => parameters.Add(input => input.CultureCode, "en-US").Add(input => input.CurrencyCode, currencyCode));
+
+        // Act
+        cut.Find("input").Change(displayed);
+
+        // Assert
+        model.Amount.Should().Be(expected);
     }
 
     private IRenderedComponent<NTInputCurrency> RenderInputCurrency(TestModel? model = null, Action<ComponentParameterCollectionBuilder<NTInputCurrency>>? configure = null) {

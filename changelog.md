@@ -15,6 +15,8 @@
 * **scheduler:** slots and events that cannot be clicked no longer show a hover effect or the hand cursor
 * **wizard:** a prerendered form step whose required fields are filled in no longer shows as invalid until Blazor connects
 * **editor:** embedded iframes are sandboxed (`allow-scripts allow-same-origin allow-popups allow-presentation`), and iframes whose source is the page's own origin are refused. Existing content with a same-origin iframe loses that iframe when it is loaded into the editor
+* **form:** NTInputCurrency posts negative amounts as negative in cultures that write U+2212 for the minus sign, such as Swedish and Norwegian, and for `(5.00)` and `5.00-`. Symbols that hold a decimal point, such as `kr.`, no longer cut the amount
+* **form:** NTInputCurrency no longer posts part of a text that is not one amount: `1e3` posted 13, `1/2` posted 12 and `$5 $6` posted 56. The server now refuses it, as it does another currency's symbol
 
 
 ### Features
