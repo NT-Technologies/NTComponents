@@ -30,6 +30,7 @@
     <Project Path="Tests/NTComponents.IntegrationTests/NTComponents.IntegrationTests.csproj" />
     <Project Path="Tests/NTComponents.MCP.IntegrationTests/NTComponents.MCP.IntegrationTests.csproj" />
     <Project Path="Tests/NTComponents.MCP.Tests/NTComponents.MCP.Tests.csproj" />
+    <Project Path="Tests/NTComponents.PropertyTests/NTComponents.PropertyTests.csproj" />
     <Project Path="Tests/NTComponents.Tests/NTComponents.Tests.csproj" />
   </Folder>
   <Project Path="LiveTest/LiveTest.Client/LiveTest.Client.csproj" />

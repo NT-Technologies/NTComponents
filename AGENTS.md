@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 `NTComponents/` is the main Blazor component library. Features are grouped by folder (for example `Buttons/`, `Form/`, `Grid/`, `Dialog/`), and most components are split into `.razor`, `.razor.cs`, `.razor.scss`, and optional `.razor.js` files with the same base name.  
-`Tests/NTComponents.Tests/` contains isolated .NET unit and bUnit component tests plus JS interop tests in `Tests/NTComponents.Tests/wwwroot/*.test.js`. `Tests/NTComponents.IntegrationTests/` contains Playwright and hosted integration tests, `Tests/NTComponents.Analyzers.Tests/` covers the analyzer package, and `Tests/AotCompatibility.TestApp/` is the trimming and Native AOT validation host.
+`Tests/NTComponents.Tests/` contains isolated .NET unit and bUnit component tests plus JS interop tests in `Tests/NTComponents.Tests/wwwroot/*.test.js`. `Tests/NTComponents.IntegrationTests/` contains Playwright and hosted integration tests, `Tests/NTComponents.Analyzers.Tests/` covers the analyzer package, `Tests/NTComponents.PropertyTests/` contains CsCheck property tests, `Tests/NTComponents.FuzzTests/` contains SharpFuzz targets, and `Tests/AotCompatibility.TestApp/` is the trimming and Native AOT validation host.
 `NTComponents.AspNetCore/` and `NTComponents.Extensions/` provide supporting packages.  
 `NTComponents.Site/` and `LiveTest/` are sample/demo hosts.  
 `Submodules/NTComponents.Charts/` is a Git submodule and should be updated intentionally.
@@ -20,6 +20,8 @@ When designing or updating components, align structure, states, spacing, tokens,
 - `dotnet build NTComponents.slnx -c Release` - build all projects with analyzers and Sass compilation after generating JavaScript assets.
 - `dotnet test Tests/NTComponents.Tests/NTComponents.Tests.csproj -c Release --no-build` - run C# unit and component tests.
 - `dotnet test Tests/NTComponents.IntegrationTests/NTComponents.IntegrationTests.csproj -c Release --no-build` - run hosted and Playwright integration tests.
+- `dotnet test --project Tests/NTComponents.PropertyTests/NTComponents.PropertyTests.csproj -c Release` - run property tests.
+- `dotnet run Tests/fuzz.cs -- --seconds 60` - fuzz every target under libFuzzer; `--help` lists the options.
 - `npm test` - run Jest suites in `NTComponents/**/__tests__` and `Tests/NTComponents.Tests/wwwroot`.
 - `pwsh ./test-aot-compatibility.ps1` - validate AOT publish compatibility.
 
@@ -43,9 +45,9 @@ A component handles the controls it draws itself; the app decides about the cont
 Links, submit and reset buttons, and controls that run on the library's own script work without Blazor and need none of this. Test all three states.
 
 ## Testing Guidelines
-Use xUnit v3 + bUnit for C# tests and Playwright for browser E2E coverage. Use Jest for JS modules.
-- C# test files: `*.Tests.cs`
-- JS test files: `*.test.js`
+Use xUnit v3 + bUnit for C# tests and Playwright for browser E2E coverage. Use Jest for JS modules. Use CsCheck for property tests and SharpFuzz for parsers of outside input. `Tests/AGENTS.md` holds the rules; read it whenever you create or change tests.
+- C# test files: `*.Tests.cs`, `*.IntegrationTests.cs`, `*.PropertyTests.cs`, `*.FuzzTests.cs`
+- JS test files: `*.test.js`, `*.property.test.js` (fast-check)
 
 Before opening a PR, run both `dotnet test` and `npm test`. CI runs both and installs Playwright browsers.
 
