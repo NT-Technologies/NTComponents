@@ -69,7 +69,7 @@ public sealed class NTComponentsTools(NTComponentsCatalog _catalog) {
                 : LookupResult<ReferenceUsageSummary>.Missing($"Reference type '{name}' was not found.");
         });
 
-    [McpServerTool(Name = "search_ntcomponents", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false, UseStructuredContent = true), Description("Searches component, enum, and helper documentation and returns compact paged relevance-ranked matches with documentation links and typo suggestions. Use category to narrow results.")]
+    [McpServerTool(Name = "search_ntcomponents", ReadOnly = true, Idempotent = true, OpenWorld = false, Destructive = false, UseStructuredContent = true), Description("Searches component, enum, and helper documentation and returns compact paged relevance-ranked matches with typo suggestions, and with documentation links where the site has a page. Use category to narrow results.")]
     public McpDocumentationSearchPage Search(
         [Description("Required search text, such as dialog, elevation, render compatibility, or a type name."), Required, MinLength(1), MaxLength(CatalogInputValidator.MaximumQueryLength)] string query,
         [Description("Maximum results from 1 through 50."), Range(CatalogInputValidator.MinimumLimit, CatalogInputValidator.MaximumMcpLimit)] int limit = DefaultSearchLimit,

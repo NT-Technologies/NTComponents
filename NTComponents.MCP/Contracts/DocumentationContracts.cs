@@ -23,14 +23,14 @@ public sealed record CatalogPage<T>(IReadOnlyList<T> Items, int TotalCount, int 
 
 public sealed record McpPage<T>(IReadOnlyList<T> Items, int TotalCount, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextOffset = null);
 
-public sealed record ComponentSummary(string Name, string FullName, string Folder, string Summary, string RenderCompatibility, bool IsObsolete, IReadOnlyList<string> RequiredParameters, string DocumentationUrl);
+public sealed record ComponentSummary(string Name, string FullName, string Folder, string Summary, string RenderCompatibility, bool IsObsolete, IReadOnlyList<string> RequiredParameters, string? DocumentationUrl);
 
 public sealed record McpComponentSummary(
     string Name,
     string Folder,
     string Summary,
     string RenderCompatibility,
-    string DocumentationUrl,
+    string? DocumentationUrl,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsObsolete = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? RequiredParameters = null);
 
@@ -41,7 +41,7 @@ public sealed record ComponentUsageSummary(
     string RazorUsage,
     int ParameterCount,
     int MethodCount,
-    string DocumentationUrl,
+    string? DocumentationUrl,
     string ResourceUri,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsObsolete = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ObsoleteMessage = null,
@@ -83,7 +83,7 @@ public sealed record ComponentDetails(
     IReadOnlyList<string> UsageGuidelines,
     string RazorUsage,
     IReadOnlyList<UsageExample> UsageExamples,
-    string DocumentationUrl,
+    string? DocumentationUrl,
     IReadOnlyList<RelatedEnumDetails> RelatedEnums) {
     public ComponentDetails(
         string name,
@@ -117,16 +117,16 @@ public sealed record MemberDetails(string Name, string Signature, string Summary
         : this(name, signature, summary, isInherited, isObsolete, string.Empty) { }
 }
 
-public sealed record ReferenceSummary(string Name, string FullName, string Kind, string Summary, bool IsObsolete, IReadOnlyList<string> UsedByComponents, string Scope, string DocumentationUrl);
+public sealed record ReferenceSummary(string Name, string FullName, string Kind, string Summary, bool IsObsolete, IReadOnlyList<string> UsedByComponents, string Scope, string? DocumentationUrl);
 
-public sealed record McpReferenceSummary(string Name, string Kind, string Summary, string Scope, string DocumentationUrl, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsObsolete = null);
+public sealed record McpReferenceSummary(string Name, string Kind, string Summary, string Scope, string? DocumentationUrl, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsObsolete = null);
 
 public sealed record ReferenceUsageSummary(
     string Name,
     string Kind,
     string Summary,
     string Scope,
-    string DocumentationUrl,
+    string? DocumentationUrl,
     string ResourceUri,
     McpPage<ReferenceMemberSummary> Members,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Remarks = null,
@@ -151,17 +151,17 @@ public sealed record ReferenceDetails(
     IReadOnlyList<MemberDetails> Methods,
     IReadOnlyList<string> UsedByComponents,
     string Scope,
-    string DocumentationUrl);
+    string? DocumentationUrl);
 
 public sealed record FieldDetails(string Name, string Type, string Value, string Summary, bool IsObsolete);
 
 public sealed record RelatedEnumDetails(string Name, string FullName, IReadOnlyList<FieldDetails> Values, int TotalValueCount, bool IsTruncated);
 
-public sealed record DocumentationSearchResult(string Name, string FullName, string Category, string Summary, string Folder, int Score, IReadOnlyList<string> MatchedTerms, IReadOnlyList<string> MatchedFields, string DocumentationUrl);
+public sealed record DocumentationSearchResult(string Name, string FullName, string Category, string Summary, string Folder, int Score, IReadOnlyList<string> MatchedTerms, IReadOnlyList<string> MatchedFields, string? DocumentationUrl);
 
 public sealed record DocumentationSearchPage(IReadOnlyList<DocumentationSearchResult> Items, int TotalCount, int Offset, int Limit, bool HasMore, int? NextOffset, string? DidYouMean);
 
-public sealed record McpDocumentationSearchResult(string Name, string Category, string Summary, string DocumentationUrl);
+public sealed record McpDocumentationSearchResult(string Name, string Category, string Summary, string? DocumentationUrl);
 
 public sealed record McpDocumentationSearchPage(IReadOnlyList<McpDocumentationSearchResult> Items, int TotalCount, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? NextOffset = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DidYouMean = null);
 

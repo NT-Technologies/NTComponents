@@ -139,7 +139,7 @@ public sealed partial class DocumentationCatalog {
         var normalizedTypeFullName = NormalizeDocumentationReference(typeFullName);
         return ComponentMatches.FirstOrDefault(match => RemoveGenericArity(match.Component.Type.FullName) == normalizedTypeFullName) is { } componentMatch
             ? $"/components/{componentMatch.Page.Slug}{(componentMatch.IsDependent ? $"#{componentMatch.Component.Slug}" : string.Empty)}"
-            : _references.FirstOrDefault(reference => reference.Type.FullName == normalizedTypeFullName) is { } reference
+            : _references.FirstOrDefault(reference => RemoveGenericArity(reference.Type.FullName) == normalizedTypeFullName) is { } reference
                 ? $"/reference/{reference.RouteKind}/{reference.Slug}"
                 : null;
     }
@@ -166,11 +166,11 @@ public sealed partial class DocumentationCatalog {
         }
 
         var reference = _references
-            .Where(reference => normalizedReference.StartsWith(reference.Type.FullName + ".", StringComparison.Ordinal))
-            .OrderByDescending(reference => reference.Type.FullName.Length)
+            .Where(reference => normalizedReference.StartsWith(RemoveGenericArity(reference.Type.FullName) + ".", StringComparison.Ordinal))
+            .OrderByDescending(reference => RemoveGenericArity(reference.Type.FullName).Length)
             .FirstOrDefault();
         if (reference is not null) {
-            var memberName = normalizedReference[(reference.Type.FullName.Length + 1)..];
+            var memberName = normalizedReference[(RemoveGenericArity(reference.Type.FullName).Length + 1)..];
             // Reference pages list only fields, so any other member links to the top of its type's page.
             var anchor = reference.Type.Fields.Any(field => field.Name == memberName && IsPublicOrProtected(field.Accessibility)) ? $"#{CreateSlug(memberName)}" : string.Empty;
             return new DocumentationLink($"/reference/{reference.RouteKind}/{reference.Slug}{anchor}", memberName);
@@ -309,7 +309,8 @@ public sealed partial class DocumentationCatalog {
             value = value[2..];
         }
 
-        value = value.TrimEnd('?');
+        // A cref writes a generic type or method as NTSelect`1 or Add``1.
+        value = CrefGenericArityRegex().Replace(value.TrimEnd('?'), string.Empty);
         return RemoveGenericArity(value);
     }
 
@@ -317,6 +318,9 @@ public sealed partial class DocumentationCatalog {
         var index = fullName.LastIndexOf('.');
         return index < 0 ? fullName : fullName[(index + 1)..];
     }
+
+    [GeneratedRegex("`+[0-9]+")]
+    private static partial Regex CrefGenericArityRegex();
 
     [GeneratedRegex(@"[A-Za-z_][A-Za-z0-9_.]*(?:`[0-9]+)?")]
     private static partial Regex GenericTypeNameRegex();
