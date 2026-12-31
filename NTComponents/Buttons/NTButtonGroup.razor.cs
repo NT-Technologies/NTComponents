@@ -175,6 +175,10 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
     /// <summary>
     /// The key that represents the currently selected button in single-select mode.
     /// </summary>
+    /// <remarks>
+    /// Clearing the selection sets this to the default of <typeparamref name="TObjectType" />. For a number or enum that is
+    /// zero, so use a nullable key type when the bound value has to tell a cleared selection from an item whose key is zero.
+    /// </remarks>
     [Parameter]
     public TObjectType? SelectedKey { get; set; }
 
@@ -264,11 +268,19 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
     public NTButtonVariant Variant { get; set; } = NTButtonVariant.Tonal;
 
     private bool _backgroundColorWasProvided;
+    // The parent passed the default key while no item had it, and another item was selected in its place.
+    private bool _defaultKeyWasReplaced;
     private string? _errorStyle;
     private string? _name => _fieldIdentifier.FieldName;
+    private bool _hasNewItems;
+    private bool _isClearingSelection;
     private bool _selectedBackgroundColorWasProvided;
+    // A number or enum key cannot be null, so this tells its default from an unset or cleared key.
+    private bool _selectedKeyIsUnset;
+    private bool _selectedKeyWasSet;
     private bool _selectedTextColorWasProvided;
     private bool _textColorWasProvided;
+    private bool HasSelectedKey => SelectedKey is not null && !(_selectedKeyIsUnset && IsDefaultKey(SelectedKey));
     private bool IsMultiSelect => SelectionMode == NTButtonGroupSelectionMode.Multiple;
     private bool IsRippleEnabled => EnableRipple && !DisableRipple;
     private bool IsSelectable => SelectionMode != NTButtonGroupSelectionMode.None;
@@ -296,8 +308,23 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
     internal void RegisterItem(NTButtonGroupItem<TObjectType> item) {
         if (item is not null && _itemSet.Add(item)) {
             _items.Add(item);
-            EnsureSelectionIsSet();
+            if (_defaultKeyWasReplaced && IsDefaultKey(item.Key)) {
+                SelectedKey = item.Key;
+                _defaultKeyWasReplaced = false;
+            }
+
+            _hasNewItems = true;
             StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Selects the default items once every new item has registered, so an earlier item does not take the place of a later default.
+    /// </summary>
+    private void SelectDefaultsOfNewItems() {
+        if (_hasNewItems) {
+            _hasNewItems = false;
+            EnsureSelectionIsSet();
         }
     }
 
@@ -312,7 +339,8 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
                     SetSelectedKeys(selectedKeys);
                 }
             }
-            else if (SelectedKey is not null && EqualityComparer<TObjectType>.Default.Equals(SelectedKey, item.Key)) {
+            else if (HasSelectedKey && KeyComparer.Equals(SelectedKey, item.Key)) {
+                _selectedKeyIsUnset = !IsDefaultKey(SelectedKey);
                 SelectedKey = default;
             }
             StateHasChanged();
@@ -336,6 +364,10 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
                     _selectedBackgroundColorWasProvided = true;
                     break;
 
+                case nameof(SelectedKey):
+                    _selectedKeyWasSet = true;
+                    break;
+
                 case nameof(SelectedTextColor):
                     _selectedTextColorWasProvided = true;
                     break;
@@ -350,8 +382,18 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
     }
 
     /// <inheritdoc />
+    protected override void OnInitialized() {
+        base.OnInitialized();
+        _selectedKeyIsUnset = !_selectedKeyWasSet;
+    }
+
+    /// <inheritdoc />
     protected override void OnParametersSet() {
         base.OnParametersSet();
+        // After the selection is cleared, a bound parent passes the default key back, so only another key ends that.
+        // The parent can pass its old key once more before that.
+        _selectedKeyIsUnset = IsDefaultKey(SelectedKey) && (_selectedKeyIsUnset || _isClearingSelection);
+        _defaultKeyWasReplaced = false;
         _errorStyle = CssStyleBuilder.Create().AddForegroundColor(ErrorColor).Build();
 
         SelectedKeys ??= Array.Empty<TObjectType>();
@@ -397,16 +439,21 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
             return;
         }
 
-        if (SelectedKey is not null) {
+        // The default of a number or enum key that no item has selects nothing.
+        if (HasSelectedKey && (!IsDefaultKey(SelectedKey) || _items.Any(item => IsDefaultKey(item.Key)))) {
             return;
         }
 
-        var defaultItem = _items.FirstOrDefault(item => item.IsDefaultSelected);
-        if (defaultItem is not null) {
-            SelectedKey = defaultItem.Key;
+        // A number or enum key the user cleared stays cleared.
+        if (SelectedKey is not null && _selectedKeyIsUnset && _selectedKeyWasSet && !SelectionRequired) {
+            return;
         }
-        else if (SelectionRequired && _items.FirstOrDefault(item => !item.Disabled) is { } firstEnabledItem) {
-            SelectedKey = firstEnabledItem.Key;
+
+        var item = _items.FirstOrDefault(item => item.IsDefaultSelected) ?? (SelectionRequired ? _items.FirstOrDefault(item => !item.Disabled) : null);
+        if (item is not null) {
+            _defaultKeyWasReplaced = HasSelectedKey;
+            _selectedKeyIsUnset = false;
+            SelectedKey = item.Key;
         }
     }
 
@@ -566,9 +613,11 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
 
     private bool IsButtonDisabled(NTButtonGroupItem<TObjectType> item) => Disabled || item.Disabled;
 
+    private static bool IsDefaultKey(TObjectType? key) => EqualityComparer<TObjectType?>.Default.Equals(key, default);
+
     private bool IsSelectedItem(NTButtonGroupItem<TObjectType> item) => IsMultiSelect
         ? IsSelectable && _selectedKeySet.Contains(item.Key)
-        : IsSelectable && SelectedKey is not null && KeyComparer.Equals(SelectedKey, item.Key);
+        : IsSelectable && HasSelectedKey && KeyComparer.Equals(SelectedKey, item.Key);
 
     private void RebuildSelectedKeySet() {
         _selectedKeySet = SelectedKeys.Count == 0
@@ -606,28 +655,27 @@ public partial class NTButtonGroup<TObjectType> : NTComponentBase {
         await OnSelectionChanged.InvokeAsync(item);
     }
 
-    private async Task UpdateSelectionAsync(TObjectType? nextKey, NTButtonGroupItem<TObjectType>? item = null) {
-        if ((nextKey is null && SelectedKey is null) || nextKey?.Equals(SelectedKey) == true) {
+    private async Task UpdateSingleSelectionAsync(NTButtonGroupItem<TObjectType> item) {
+        var isSelected = IsSelectedItem(item);
+        if ((isSelected && SelectionRequired) || (item.Key is null && SelectedKey is null)) {
             return;
         }
 
+        var nextKey = isSelected ? default : item.Key;
         SelectedKey = nextKey;
+        _selectedKeyIsUnset = isSelected;
+        _selectedKeyWasSet = true;
+        _defaultKeyWasReplaced = false;
 
+        _isClearingSelection = isSelected;
         await SelectedKeyChanged.InvokeAsync(nextKey);
+        _isClearingSelection = false;
 
         if (EditContext is not null && _fieldIdentifier.FieldName is not null) {
             EditContext.NotifyFieldChanged(_fieldIdentifier);
         }
 
-        if (item is not null) {
-            await OnSelectionChanged.InvokeAsync(item);
-        }
-    }
-
-    private async Task UpdateSingleSelectionAsync(NTButtonGroupItem<TObjectType> item) {
-        var isSelected = IsSelectedItem(item);
-        var nextKey = isSelected && !SelectionRequired ? default : item.Key;
-        await UpdateSelectionAsync(nextKey, item);
+        await OnSelectionChanged.InvokeAsync(item);
     }
 
     private readonly record struct ItemRenderState(bool IsDisabled, bool IsIconOnly, string ButtonClass, string? AriaLabel, string? AriaPressed, string IconClass, string? Label);

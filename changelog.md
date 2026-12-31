@@ -22,6 +22,8 @@
 * **form:** deleting a character that a phone mask such as `(###) 555-####` wrote no longer turns the mask's digits into typed ones
 * **form:** resetting a form also resets the hidden values of currency, phone, date and date range fields
 * **form:** NTInputSlider, NTInputRangeSlider and NTProgress no longer take NaN
+* **buttons:** NTButtonGroup tells an unset or cleared number, enum or other value-type key from an item with the default key, such as 0 or false, so a required selection starts on an item and clearing selects nothing
+* **buttons:** NTButtonGroup starts on its default items. A required selection started on the first item instead, and only the first of several defaults was selected
 * **form:** NTFileUpload lists files that look the same
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 * **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
@@ -44,6 +46,7 @@
 * **form:** an NTInputDateTime with `EnableCustomPicker` and a custom `Format` posts an ISO value, such as `2026-03-05`, through a hidden field, because the server reads a posted date month first. The hidden field has the `name`, so update selectors that look for the visible input by name and handlers that parse the posted text themselves. The value is kept in step by the component's script: without JavaScript, or in a tab left open since before the upgrade, the date the page was rendered with is posted
 * **form:** the values of NTInputRadio options, NTCombobox options and a read-only NTSelect are culture-neutral, and times always have seconds: `09:30` is now `09:30:00`. Update code that compares the posted text
 * **form:** an NTSelect option such as `value="0"` is refused when the enum has no value 0. Use an empty value or a nullable type for a placeholder
+* **buttons:** an NTButtonGroup with number, enum or other value-type keys posts nothing while nothing is selected; it posted 0 before. `SelectedKey` is still 0 then, so use a nullable key type when 0 is also an item
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)
 
