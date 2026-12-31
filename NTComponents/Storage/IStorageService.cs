@@ -119,6 +119,11 @@ public interface IStorageService {
     /// <summary>
     ///     Sets an item in the storage as a string.
     /// </summary>
+    /// <remarks>
+    ///     Text that <see cref="GetItemAsStringAsync" /> would read differently, which is blank text, <c>null</c>, and JSON strings
+    ///     such as <c>"text"</c>, is stored as a JSON string so that it reads back unchanged. Store a serialized value with
+    ///     <see cref="SetItemAsync" /> to read it back by type.
+    /// </remarks>
     /// <param name="key">              The key of the item to set.</param>
     /// <param name="data">             The data to set.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

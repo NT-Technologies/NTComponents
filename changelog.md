@@ -29,6 +29,8 @@
 * **wizard:** removing or showing an earlier step keeps the user on their step, and a step shown again returns to its place
 * **wizard:** a step that replaces the current one, as with `@if` and `else`, is shown; the step after it was. `ActiveStepIndexChanged` is raised when a step before the current one appears or goes away
 * **editor:** long runs of backticks or spaces and deeply nested quotes no longer freeze or fail a paste. Code keeps its tabs, backslashes and leading blank lines, and the HTML source view no longer changes images or code
+* **theming:** a themes root or file name that is no usable path falls back to the default instead of throwing
+* **storage:** text stored with `SetItemAsStringAsync` reads back unchanged. `Changed` is raised once per write, and `OldValue` holds the old text
 * **form:** NTFileUpload lists files that look the same
 * **form:** NTInputDateTime reads text in the format it shows, so 05/03/2026 in `dd/MM/yyyy` is 5 March, and refuses impossible dates such as 2026-02-31. NTInputDateRange never sets a start after the end
 * **form:** NTCombobox and NTInputRadio keep the seconds of TimeOnly options, NTInputRadioGroup takes the value of the chosen radio itself, and NTSelect refuses numbers that name no enum value
@@ -54,6 +56,7 @@
 * **form:** the values of NTInputRadio options, NTCombobox options and a read-only NTSelect are culture-neutral, and times always have seconds: `09:30` is now `09:30:00`. Update code that compares the posted text
 * **form:** an NTSelect option such as `value="0"` is refused when the enum has no value 0. Use an empty value or a nullable type for a placeholder
 * **grid:** links with a page size the grid does not offer open at its default size
+* **storage:** `SetItemAsStringAsync` stores blank text, `null` and JSON strings such as `"text"` as a JSON string, so scripts that read the browser's storage directly see that form. To store a serialized value and read it back by type, use `SetItemAsync`
 * **buttons:** an NTButtonGroup with number, enum or other value-type keys posts nothing while nothing is selected; it posted 0 before. `SelectedKey` is still 0 then, so use a nullable key type when 0 is also an item
 
 # [1.48.0](https://github.com/Notallthatevil/NTComponents/compare/v1.47.0...v1.48.0) (2026-04-15)

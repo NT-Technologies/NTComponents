@@ -448,4 +448,75 @@ public class LocalStorageService_Tests : BunitContext {
         // Assert
         JSInterop.VerifyInvoke("localStorage.setItem", 1);
     }
+
+    // GetItemAsStringAsync reads JSON strings, null and blank text as what they hold, so these are stored as JSON strings.
+    [Theory]
+    [InlineData("null", "\"null\"")]
+    [InlineData("\"quoted\"", "\"\\u0022quoted\\u0022\"")]
+    [InlineData("", "\"\"")]
+    [InlineData("{\"a\":1}", "{\"a\":1}")]
+    [InlineData("plain", "plain")]
+    public async Task StoredText_ReadsBackUnchanged(string text, string stored) {
+        // Arrange
+        JSInterop.Setup<string>("localStorage.getItem", "key").SetResult(stored);
+        JSInterop.SetupVoid("localStorage.setItem", _ => true).SetVoidResult();
+
+        // Act
+        await _localStorageService.SetItemAsStringAsync("key", text, Xunit.TestContext.Current.CancellationToken);
+        var read = await _localStorageService.GetItemAsStringAsync("key", Xunit.TestContext.Current.CancellationToken);
+
+        // Assert
+        JSInterop.VerifyInvoke("localStorage.setItem").Arguments.Should().Equal("key", stored);
+        read.Should().Be(text);
+    }
+
+    // Cutting text at a fixed length can split an emoji, which leaves text that is no valid JSON input either.
+    [Fact]
+    public async Task TextEndingInHalfAnEmoji_IsStored() {
+        // Arrange
+        JSInterop.SetupVoid("localStorage.setItem", _ => true).SetVoidResult();
+
+        // Act
+        await _localStorageService.SetItemAsStringAsync("key", "abc \uD83D", Xunit.TestContext.Current.CancellationToken);
+
+        // Assert
+        JSInterop.VerifyInvoke("localStorage.setItem").Arguments.Should().Equal("key", "abc \uD83D");
+    }
+
+    // Reading the old value takes another round trip to the browser.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoredValueNobodyListensTo_IsWrittenWithoutReadingTheOldOne(bool asString) {
+        // Arrange
+        JSInterop.SetupVoid("localStorage.setItem", _ => true).SetVoidResult();
+
+        // Act
+        await (asString
+            ? _localStorageService.SetItemAsStringAsync("key", "new", Xunit.TestContext.Current.CancellationToken)
+            : _localStorageService.SetItemAsync("key", "new", cancellationToken: Xunit.TestContext.Current.CancellationToken));
+
+        // Assert
+        JSInterop.Invocations.Should().ContainSingle().Which.Identifier.Should().Be("localStorage.setItem");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoredValue_RaisesChangingAndChangedOnceWithTheOldText(bool asString) {
+        // Arrange
+        JSInterop.Setup<string>("localStorage.getItem", "key").SetResult("old");
+        JSInterop.SetupVoid("localStorage.setItem", _ => true).SetVoidResult();
+        var oldValues = new List<object?>();
+        _localStorageService.Changing += (_, change) => oldValues.Add(change.OldValue);
+        _localStorageService.Changed += (_, change) => oldValues.Add(change.OldValue);
+
+        // Act
+        await (asString
+            ? _localStorageService.SetItemAsStringAsync("key", "new", Xunit.TestContext.Current.CancellationToken)
+            : _localStorageService.SetItemAsync("key", "new", cancellationToken: Xunit.TestContext.Current.CancellationToken));
+
+        // Assert
+        oldValues.Should().Equal("old", "old");
+    }
 }
