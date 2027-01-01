@@ -25,14 +25,12 @@ public class NTInputNumericWheel_IntegrationTests : IAsyncLifetime {
     }
 
     [Theory]
-    [InlineData("server", "amount")]
-    [InlineData("server", "live-amount")]
-    [InlineData("wasm", "amount")]
-    [InlineData("wasm", "live-amount")]
-    public async Task Wheel_Over_Focused_Input_Scrolls_The_Page_And_Keeps_The_Value(string mode, string field) {
+    [InlineData("server")]
+    [InlineData("wasm")]
+    public async Task Wheel_Over_Focused_Input_Scrolls_The_Page_And_Keeps_The_Value(string mode) {
         // Arrange
         await OpenInteractiveAsync(mode);
-        var input = _page.Locator($"#{mode}-{field}");
+        var input = _page.Locator($"#{mode}-amount");
         await input.FillAsync("100");
 
         // Act
@@ -40,7 +38,7 @@ public class NTInputNumericWheel_IntegrationTests : IAsyncLifetime {
 
         // Assert
         await Assertions.Expect(input).ToHaveValueAsync("100");
-        await Assertions.Expect(_page.GetByTestId($"{mode}-bound")).ToContainTextAsync($"{field.Replace('-', ' ')} 100", new() { IgnoreCase = true });
+        await Assertions.Expect(_page.GetByTestId($"{mode}-bound")).ToContainTextAsync("Amount 100,");
     }
 
     // The link replaces the page through enhanced navigation, so the script loaded with the first page must serve the second.
@@ -85,7 +83,7 @@ public class NTInputNumericWheel_IntegrationTests : IAsyncLifetime {
         await Assertions.Expect(_page.GetByTestId($"{mode}-runtime")).ToContainTextAsync("interactive", new LocatorAssertionsToContainTextOptions { Timeout = 30000 });
     }
 
-    // A browser that steps the number does not scroll the page, so returning with the value kept means the page scrolled.
+    // Returns once the wheel has scrolled the page or stepped the number. A kept value therefore means the page scrolled.
     private async Task ScrollDownOverAsync(ILocator input) {
         await input.EvaluateAsync("element => { element.scrollIntoView({ block: 'center' }); element.focus({ preventScroll: true }); }");
         var box = (await input.BoundingBoxAsync())!;

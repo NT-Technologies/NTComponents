@@ -9,8 +9,8 @@ function addFocusedInput(type, className = 'nt-input-control') {
     return input;
 }
 
-function turnWheelOver(element) {
-    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100 });
+function turnWheelOver(element, delta = { deltaY: 100 }) {
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...delta });
     element.dispatchEvent(event);
     return event;
 }
@@ -42,6 +42,14 @@ describe('mouse wheel over a number input', () => {
         const input = addFocusedInput(type, className);
 
         turnWheelOver(input);
+
+        expect(document.activeElement).toBe(input);
+    });
+
+    test('leaves focus on the input when the wheel turns only sideways', () => {
+        const input = addFocusedInput('number');
+
+        turnWheelOver(input, { deltaX: 100 });
 
         expect(document.activeElement).toBe(input);
     });

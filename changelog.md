@@ -3,6 +3,7 @@
 
 ### Bug Fixes
 
+* **form:** scrolling the mouse wheel over a focused NTInputNumeric scrolls the page instead of changing the number. The field gives up focus, which commits the typed text and validates it, as leaving the field does ([#235](https://github.com/NT-Technologies/NTComponents/issues/235))
 * **tabs:** docked NTPopoutTab content fills the tab panel height, matching NTTab
 * **editor:** blurring NTRichTextEditor without an edit no longer resends the value or fires `BindAfter`; it only marks an untouched field touched for validation and raises `OnBlurCallback`
 * **form:** NTInputNumeric and NTInputDateTime show an error on blur or submit, and block the submit, when the browser cannot read the text, such as `60-` or a half-typed date. Before, the form submitted with an empty value. The value is still null while the text is unreadable, and a really empty field is still valid. On .NET 11 pages without a render mode, where Blazor turns the browser's own check off, the browser message shows again and the form does not post ([#216](https://github.com/NT-Technologies/NTComponents/issues/216))

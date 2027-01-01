@@ -22,7 +22,7 @@ namespace NTComponents;
 [NTDocumentation(
     RenderCompatibility = NTComponentRenderCompatibility.SsrCompatible,
     CompatibilitySummary = "Renders a native numeric input that posts with the form in static SSR.",
-    CompatibilityDetails = "The named native input carries min, max, and step attributes and posts with the form in static SSR. In an interactive render mode the library script reports text that is not a number, such as 60-, so the field shows an error and the form does not submit. In every render mode, the script takes focus off the field when the mouse wheel turns over it, so the page scrolls and the number does not change.")]
+    CompatibilityDetails = "The named native input carries min, max, and step attributes and posts with the form in static SSR. In an interactive render mode the library script reports text that is not a number, such as 60-, so the field shows an error and the form does not submit. On any page that loads the library script, static or interactive, scrolling over the focused field takes focus off it, so the page scrolls and the number does not change.")]
 public class NTInputNumeric<TNumber> : NTInputBase<TNumber?> where TNumber : struct, INumber<TNumber> {
 
     /// <inheritdoc />

@@ -1193,11 +1193,11 @@ function onStaticFormSubmit(event) {
 window.addEventListener('submit', onStaticFormSubmit, true);
 
 // The browser steps a focused number input on wheel instead of scrolling the page, which changes an amount unnoticed. Giving
-// up focus first lets the page scroll. Cancelling the event would keep the focus but stop the scroll too.
+// up focus first lets the page scroll. Cancelling the event would keep the focus but stop the scroll too. Only a purely
+// sideways turn does not step the number; one with Ctrl or Shift does.
 function onNumberInputWheel(event) {
-    const input = event.target;
-    if (input instanceof HTMLInputElement && input.type === 'number' && input.classList.contains('nt-input-control')) {
-        input.blur();
+    if (event.deltaY && event.target.matches?.('input.nt-input-control[type="number"]')) {
+        event.target.blur();
     }
 }
 
