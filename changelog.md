@@ -3,6 +3,7 @@
 
 ### Bug Fixes
 
+* **grid:** an NTTemplateColumn with `SortBy` and no title has a blank heading again instead of "Column N". Screen readers still get that name on the sort control ([#234](https://github.com/NT-Technologies/NTComponents/issues/234))
 * **form:** scrolling the mouse wheel over a focused NTInputNumeric scrolls the page instead of changing the number. The field gives up focus, which commits the typed text and validates it, as leaving the field does ([#235](https://github.com/NT-Technologies/NTComponents/issues/235))
 * **tabs:** docked NTPopoutTab content fills the tab panel height, matching NTTab
 * **editor:** blurring NTRichTextEditor without an edit no longer resends the value or fires `BindAfter`; it only marks an untouched field touched for validation and raises `OnBlurCallback`

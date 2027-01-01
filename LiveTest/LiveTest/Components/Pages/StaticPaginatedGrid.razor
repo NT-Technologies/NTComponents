@@ -1,7 +1,7 @@
 @page "/static-paginated-grid"
 @using NTComponents
 
-@* Test fixture, not a demo: NTComponents.IntegrationTests drives it to cover NTDataGrid HideBelow, pagination and drag-to-scroll under static
+@* Test fixture, not a demo: NTComponents.IntegrationTests drives it to cover NTDataGrid HideBelow, pagination, drag-to-scroll and untitled columns under static
    SSR, which the WebAssembly-only NTComponents.Site cannot render. The user-facing demos live in the Site's NTDataGrid examples. *@
 @* The HideBelow columns have fixed widths so a <col> left in the layout would visibly reserve space. The unwrapping Shipping
    column makes the table wider than the grid at phone widths so it can be dragged; column widths alone are only preferred. *@
@@ -14,15 +14,22 @@
     <NTTemplateColumn TItem="Order" Title="Medium and up" HideBelow="NTBreakpoint.Medium" Width="120px">medium @context.Name</NTTemplateColumn>
     <NTTemplateColumn TItem="Order" Title="Large and up" HideBelow="NTBreakpoint.Large" Width="120px">large @context.Name</NTTemplateColumn>
     <NTTemplateColumn TItem="Order" Title="Extra large and up" HideBelow="NTBreakpoint.ExtraLarge" Width="120px">extra large @context.Name</NTTemplateColumn>
+    @if (Untitled) {
+        <NTTemplateColumn TItem="Order" SortBy="_totalSort">Open</NTTemplateColumn>
+    }
 </NTDataGrid>
 
 @code {
     private static readonly IQueryable<Order> _orders = Enumerable.Range(1, 30)
         .Select(index => new Order($"Order {index}", index * 10m))
         .AsQueryable();
+    private static readonly NTGridSort<Order> _totalSort = NTGridSort<Order>.ByAscending(order => order.Total);
 
     [SupplyParameterFromQuery]
     public bool Compact { get; set; }
+
+    [SupplyParameterFromQuery]
+    public bool Untitled { get; set; }
 
     private sealed record Order(string Name, decimal Total);
 }

@@ -44,10 +44,10 @@
                                 <span class="nt-data-grid-header-label">@column.HeaderTitle</span>
                             }
                             else if (RendererInfo.IsInteractive) {
-                                <button type="button" class="@sortLinkClass" @onclick="() => SortByColumnAsync(column)">@RenderSortContent(column.HeaderTitle, direction, sortIndex)</button>
+                                <button type="button" class="@sortLinkClass" @onclick="() => SortByColumnAsync(column)">@RenderSortContent(column, direction, sortIndex)</button>
                             }
                             else {
-                                <a class="@sortLinkClass" href="@BuildSortHref(column)">@RenderSortContent(column.HeaderTitle, direction, sortIndex)</a>
+                                <a class="@sortLinkClass" href="@BuildSortHref(column)">@RenderSortContent(column, direction, sortIndex)</a>
                             }
                         </th>
                     }
@@ -113,8 +113,16 @@
 
 @code {
     // Kept as Razor templates (not builder code) so the rendered elements get this component's CSS-isolation scope attribute.
-    private RenderFragment RenderSortContent(string title, string? direction, int sortIndex) => @<text>
-        <span class="nt-data-grid-header-title">@title</span>
+    private RenderFragment RenderSortContent(NTDataGridColumn<TItem> column, string? direction, int sortIndex) => @<text>
+        <span class="nt-data-grid-header-title">
+            @if (column.HeaderTitle.Length > 0) {
+                @column.HeaderTitle
+            }
+            else {
+                @* Names the sort control for screen readers while the heading stays blank. *@
+                <span class="nt-data-grid-visually-hidden">Column @(column.Sequence + 1)</span>
+            }
+        </span>
         @if (direction is not null) {
             <span class="nt-data-grid-sort-state">
                 @if (_sorts.Count > 1) {
