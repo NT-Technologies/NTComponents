@@ -11,10 +11,12 @@ public class NTInputNumeric_Tests : BunitContext {
     }
 
     [Fact]
-    public void Renders_Number_Input() {
+    public void Renders_Number_Input_With_The_Class_The_Wheel_Script_Looks_For() {
         var cut = RenderInput();
 
-        cut.Find("input").GetAttribute("type").Should().Be("number");
+        var input = cut.Find("input");
+        input.GetAttribute("type").Should().Be("number");
+        input.ClassList.Should().Contain("nt-input-control");
     }
 
     [Fact]
