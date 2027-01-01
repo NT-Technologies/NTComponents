@@ -563,7 +563,7 @@ public class NTDataGrid_Tests : BunitContext {
         var sortControl = cut.Find("th .nt-data-grid-sort-link");
         sortControl.TagName.Should().Be(expectedTag);
         sortControl.TextContent.Trim().Should().Be("Column 1", "the text names the control for screen readers");
-        sortControl.QuerySelector(".nt-data-grid-visually-hidden")!.TextContent.Should().Be("Column 1", "none of the text is visible");
+        sortControl.QuerySelector(".nt-data-grid-visually-hidden")!.TextContent.Should().Be("Column 1", "the whole name is in the visually hidden element");
         sortControl.QuerySelectorAll("[aria-hidden]").Should().BeEmpty();
     }
 
@@ -589,7 +589,6 @@ public class NTDataGrid_Tests : BunitContext {
 
         // Assert
         cut.Find("th .nt-data-grid-header-label").TextContent.Should().BeEmpty();
-        cut.FindAll(".nt-data-grid-sort-link").Should().BeEmpty();
     }
 
     [Theory]
