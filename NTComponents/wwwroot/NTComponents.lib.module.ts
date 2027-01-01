@@ -1192,6 +1192,17 @@ function onStaticFormSubmit(event) {
 
 window.addEventListener('submit', onStaticFormSubmit, true);
 
+// The browser steps a focused number input on wheel instead of scrolling the page, which changes an amount unnoticed. Giving
+// up focus first lets the page scroll. Cancelling the event would keep the focus but stop the scroll too.
+function onNumberInputWheel(event) {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.type === 'number' && input.classList.contains('nt-input-control')) {
+        input.blur();
+    }
+}
+
+window.addEventListener('wheel', onNumberInputWheel, { capture: true, passive: true });
+
 // Resetting a form puts back the text its fields show, but not the hidden inputs that post their values: a script that sets
 // a hidden input also changes the value the browser resets it to. The rendered value is next to it for that.
 window.addEventListener('reset', event => setTimeout(() => {

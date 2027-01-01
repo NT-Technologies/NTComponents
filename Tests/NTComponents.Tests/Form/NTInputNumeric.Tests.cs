@@ -17,6 +17,16 @@ public class NTInputNumeric_Tests : BunitContext {
         cut.Find("input").GetAttribute("type").Should().Be("number");
     }
 
+    // The library script finds the inputs to protect from the mouse wheel by this type and class.
+    [Fact]
+    public void Renders_The_Type_And_Class_The_Wheel_Script_Looks_For() {
+        // Act
+        var cut = RenderInput();
+
+        // Assert
+        cut.FindAll("input.nt-input-control[type=number]").Should().ContainSingle();
+    }
+
     [Fact]
     public void Change_Updates_Value() {
         var model = new TestModel();
