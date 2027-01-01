@@ -288,6 +288,16 @@ $fade-stops: transparent, #000 var(--nt-data-grid-fade-start), #000 calc(100% - 
     padding-inline-end: 56px;
 }
 
+.nt-data-grid-visually-hidden {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .nt-data-grid-sort-state {
     position: absolute;
     inset-inline-end: 0;

@@ -544,18 +544,94 @@ public class NTDataGrid_Tests : BunitContext {
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("", true)]
-    [InlineData(null, false)]
-    [InlineData("", false)]
-    public void Untitled_TemplateColumn_WithSortBy_Uses_Position_As_Title(string? title, bool interactive) {
+    [InlineData(null, true, false, "BUTTON")]
+    [InlineData("", true, false, "BUTTON")]
+    [InlineData(" ", true, false, "BUTTON")]
+    [InlineData("", false, true, "A")]
+    [InlineData("", false, false, "A")]
+    public void Untitled_TemplateColumn_WithSortBy_Names_Sort_Control_Without_A_Visible_Heading(string? title, bool interactive, bool connecting, string expectedTag) {
+        // Arrange
         SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
 
-        var cut = RenderGrid(UntitledSortColumn(title));
+        // Act
+        var cut = Render<NTDataGrid<TestGridItem>>(parameters => parameters
+            .SetAssignedRenderMode(interactive || connecting ? RenderMode.InteractiveServer : null!)
+            .Add(grid => grid.Items, _items)
+            .Add(grid => grid.ChildContent, UntitledSortColumn(title)));
 
+        // Assert
         var sortControl = cut.Find("th .nt-data-grid-sort-link");
-        sortControl.TagName.Should().Be(interactive ? "BUTTON" : "A");
-        sortControl.TextContent.Trim().Should().Be("Column 1");
+        sortControl.TagName.Should().Be(expectedTag);
+        sortControl.TextContent.Trim().Should().Be("Column 1", "the text names the control for screen readers");
+        sortControl.QuerySelector(".nt-data-grid-visually-hidden")!.TextContent.Should().Be("Column 1", "none of the text is visible");
+        sortControl.QuerySelectorAll("[aria-hidden]").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Untitled_TemplateColumn_WithSortBy_And_SortableFalse_Renders_A_Blank_Heading(bool interactive, bool connecting) {
+        // Arrange
+        SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+
+        // Act
+        var cut = Render<NTDataGrid<TestGridItem>>(parameters => parameters
+            .SetAssignedRenderMode(interactive || connecting ? RenderMode.InteractiveServer : null!)
+            .Add(grid => grid.Items, _items)
+            .Add(grid => grid.ChildContent, builder => {
+                builder.OpenComponent<NTTemplateColumn<TestGridItem>>(0);
+                builder.AddAttribute(1, nameof(NTTemplateColumn<TestGridItem>.Title), string.Empty);
+                builder.AddAttribute(2, nameof(NTTemplateColumn<TestGridItem>.Sortable), false);
+                builder.AddAttribute(3, nameof(NTTemplateColumn<TestGridItem>.SortBy), NTGridSort<TestGridItem>.ByAscending(item => item.Created));
+                builder.CloseComponent();
+            }));
+
+        // Assert
+        cut.Find("th .nt-data-grid-header-label").TextContent.Should().BeEmpty();
+        cut.FindAll(".nt-data-grid-sort-link").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Untitled_Sorted_TemplateColumns_Keep_Direction_And_Priority(bool interactive) {
+        // Arrange
+        SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/?ntdg-sort=7cbfe3f9%3Adesc%2C555081f4%3Aasc");
+
+        // Act
+        var cut = RenderGrid(columns: builder => {
+            UntitledSortColumn(null)(builder);
+            UntitledSortColumn(null, NTGridSort<TestGridItem>.ByAscending(item => item.Created.Month))(builder);
+        });
+
+        // Assert
+        cut.FindAll("th").Select(header => header.GetAttribute("aria-sort")).Should().Equal("descending", "ascending");
+        cut.FindAll(".nt-data-grid-sort-link").Should().OnlyContain(control => !control.HasAttribute("aria-label"), "a label would replace the sort priority in the accessible name");
+        cut.FindAll(".nt-data-grid-sort-link > .nt-data-grid-sort-state > .nt-data-grid-sort-order").Select(order => order.GetAttribute("aria-label")).Should().Equal("Sort priority 1", "Sort priority 2");
+        cut.FindAll(".nt-data-grid-sort-link > .nt-data-grid-sort-state > .nt-data-grid-sort-indicator").Should().HaveCount(2);
+        cut.FindAll(".nt-data-grid-visually-hidden").Select(name => name.TextContent).Should().Equal("Column 1", "Column 2");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Titled_And_Property_Columns_Show_Their_Heading(bool interactive) {
+        // Arrange
+        SetRendererInfo(new RendererInfo(interactive ? "Server" : "Static", interactive));
+
+        // Act
+        var cut = RenderGrid(columns: builder => {
+            UntitledSortColumn("Custom date")(builder);
+            builder.OpenComponent<NTPropertyColumn<TestGridItem, int>>(1);
+            builder.AddAttribute(2, nameof(NTPropertyColumn<TestGridItem, int>.Property), (System.Linq.Expressions.Expression<Func<TestGridItem, int>>)(item => item.DaysOpen));
+            builder.CloseComponent();
+        });
+
+        // Assert
+        cut.FindAll(".nt-data-grid-sort-link > .nt-data-grid-header-title").Select(title => title.TextContent).Should().Equal("Custom date", "Days Open");
+        cut.FindAll(".nt-data-grid-visually-hidden").Should().BeEmpty();
     }
 
     [Fact]
